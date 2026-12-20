@@ -22,7 +22,7 @@ const accounts = new Map<string, string>();
 test.beforeEach(async () => {
   live = new LiveUpdates();
   accounts.clear();
-  test.setTimeout(600000);
+  test.setTimeout(120000);
   process.env.NODE_ENV = 'test';
   mongo = await MongoMemoryServer.create();
   await connectDatabase(mongo.getUri('incidentflow_test'));
@@ -71,7 +71,7 @@ async function shot(p: Page, name: string) {
   await p.evaluate(() => document.fonts.ready);
   await expect(p.getByRole('main')).toBeVisible();
   await p.screenshot({
-    path: 'test-results/' + name + '.png',
+    path: test.info().outputPath(name + '.png'),
     fullPage: true,
     animations: 'disabled',
   });
@@ -82,8 +82,12 @@ async function widths(p: Page) {
     await p.evaluate(
       () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))),
     );
-    expect
-      .soft(await p.evaluate(() => document.documentElement.scrollWidth), p.url() + ' at ' + width)
+    // Allow ResizeObserver-driven charts to settle after a viewport change.
+    await expect
+      .poll(() => p.evaluate(() => document.documentElement.scrollWidth), {
+        timeout: 2500,
+        message: p.url() + ' at ' + width,
+      })
       .toBeLessThanOrEqual(width);
   }
   await p.setViewportSize({ width: 1366, height: 900 });
@@ -146,6 +150,7 @@ test('visual and responsive review across the workspace', async ({ page: p }) =>
   await p.getByText('Activity timeline').waitFor();
   await shot(p, 'details');
   await button(p, 'Assign engineer').click();
+  await expect(p.getByRole('dialog')).toBeVisible();
   await p.keyboard.press('Escape');
   await expect(button(p, 'Assign engineer')).toBeFocused();
   await widths(p);
@@ -161,7 +166,7 @@ test('visual and responsive review across the workspace', async ({ page: p }) =>
   await shot(p, 'services');
   await widths(p);
   await audit(p, 'services');
-  await p.getByText('Payment API', { exact: true }).click();
+  await p.getByRole('heading', { name: 'Payment API', exact: true }).click();
   await link(p, 'View all incidents').waitFor();
   await shot(p, 'service');
   await widths(p);
@@ -181,7 +186,9 @@ test('full incident lifecycle with concurrent edit, recovery of the draft and an
   const title = 'Checkout failed after deployment';
   await link(p, 'Report incident').click();
   await p.locator('[name=title]').fill(title);
-  await p.locator('[name=description]').fill('The card payment endpoint is returning errors.');
+  await p
+    .locator('[name=description]')
+    .fill('The card payment endpoint is returning errors. <img src=x onerror="alert(1)">');
   await p.locator('[name=serviceId]').selectOption({ label: 'Payment API' });
   await p.locator('[name=severity]').selectOption('CRITICAL');
   const submissions: string[] = [];
@@ -205,6 +212,8 @@ test('full incident lifecycle with concurrent edit, recovery of the draft and an
   expect(submissions).toHaveLength(2);
   expect(submissions[0]).toBeTruthy();
   expect(submissions[1]).toBe(submissions[0]);
+  await expect(p.locator('main img')).toHaveCount(0);
+  await expect(p.getByText(/<img src=x/)).toBeVisible();
   const act = async (name: string) => {
     await button(p, name).click();
     return p.getByRole('dialog');
@@ -333,7 +342,7 @@ test('live outage, two browser sessions, recovery review and reconnect reconcili
     await Promise.all([signIn(p), signIn(viewer, 'viewer')]);
     await expect(p.getByRole('status').filter({ hasText: 'Live' }).first()).toBeVisible();
     await link(p, 'Services').click();
-    await p.getByText('Payment API', { exact: true }).click();
+    await p.getByRole('heading', { name: 'Payment API', exact: true }).click();
     await button(p, 'Simulate outage').waitFor();
     await viewer.goto(p.url());
     await expect(viewer.getByRole('region', { name: 'Check history' })).toBeVisible();
@@ -382,10 +391,15 @@ test('live outage, two browser sessions, recovery review and reconnect reconcili
     await p.locator('[data-sonner-toast]').last().waitFor({ state: 'hidden' });
     await shot(p, 'recovered');
     await second.setOffline(false);
+    await viewer.bringToFront();
+    await expect(viewer.getByText('Live', { exact: true }).first()).toBeAttached({
+      timeout: 20000,
+    });
     await expect(viewer.getByText('Confirmed recovery')).toHaveCount(1, { timeout: 20000 });
     await expect(viewer.getByText('Reported incident')).toHaveCount(1);
     await expect(viewer.getByText('Investigating', { exact: true }).first()).toBeVisible();
     await shot(viewer, 'mobile-recovery');
+    await p.bringToFront();
     await widths(p);
     await code.click();
     for (const [name, note] of [

@@ -1,0 +1,70 @@
+name: IncidentFlow verification
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: verification-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CI: 'true'
+      MONGOMS_DOWNLOAD_DIR: ${{ github.workspace }}/.cache/mongodb
+      MONGOMS_MD5_CHECK: 'true'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --strict-peer-deps
+      - run: npm run security:scan
+      - run: npm run format:check
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run docs:validate
+      - run: npm audit --audit-level=moderate
+      - name: Prepare isolated MongoDB binary and test reports
+        run: |
+          mkdir -p reports
+          node -e "require('mongodb-memory-server-core').MongoBinary.getPath().catch(()=>process.exit(1))"
+      - name: API integration, security and domain tests
+        run: npm test -w server -- --reporter=default --reporter=junit --outputFile.junit=../reports/server.xml
+      - name: React component tests
+        run: npm test -w client -- --reporter=default --reporter=junit --outputFile.junit=../reports/client.xml
+      - run: npm run build
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - run: npx playwright test
+      - name: Archive isolated test reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: verification-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            reports/*.xml
+            playwright-report/
+            test-results/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Package verified builds (no automatic deployment)
+        uses: actions/upload-artifact@v4
+        with:
+          name: incidentflow-${{ github.sha }}
+          path: |
+            client/dist/
+            server/dist/
+            server/openapi.yaml
+            server/package.json
+            client/package.json
+            package.json
+            package-lock.json
+          retention-days: 7

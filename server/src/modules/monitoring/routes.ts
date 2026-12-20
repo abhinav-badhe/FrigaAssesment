@@ -101,10 +101,11 @@ export function demoRoutes(monitor: Monitor) {
     }),
     async (req, res) => {
       if (
-        !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '') ||
+        (!monitor.hosted &&
+          !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress ?? '')) ||
         !monitor.running
       )
-        throw new AppError(403, 'DISABLED', 'Local simulation unavailable.');
+        throw new AppError(403, 'DISABLED', 'Simulation unavailable.');
       parse(z.strictObject({}), req.query);
       const { mode } = parse(z.strictObject({ mode: z.enum(modes) }), req.body);
       const service = await target(req.params.id);

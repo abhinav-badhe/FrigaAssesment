@@ -8,7 +8,15 @@ import { cn } from '../components/ui/primitives';
 
 type State = 'Connecting' | 'Live' | 'Reconnecting';
 const Connection = createContext<State>('Connecting');
-const endpoint = import.meta.env.VITE_SOCKET_ORIGIN as string | undefined;
+const configuredOrigin = import.meta.env.VITE_SOCKET_ORIGIN as string | undefined;
+// Never send a one-time ticket over plaintext or to an origin with URL credentials.
+const endpoint =
+  configuredOrigin &&
+  URL.canParse(configuredOrigin) &&
+  configuredOrigin.startsWith('https://') &&
+  new URL(configuredOrigin).origin === configuredOrigin
+    ? configuredOrigin
+    : undefined;
 export function ConnectionStatus({ compact = false }: { compact?: boolean }) {
   const status = useContext(Connection);
   const Icon = status === 'Live' ? Wifi : status === 'Connecting' ? Radio : WifiOff;
@@ -73,7 +81,7 @@ export function LiveProvider({ children }: { children: ReactNode }) {
     const reconcile = () =>
       refresh('incidents', 'services', 'health', 'dashboard', 'members', 'team');
     async function connect() {
-      if (disposed || socket.connected) return;
+      if (disposed || socket.connected || !navigator.onLine) return;
       try {
         if (endpoint) {
           const response = await api.post<{ data: { ticket: string } }>(
@@ -136,12 +144,27 @@ export function LiveProvider({ children }: { children: ReactNode }) {
       refresh('services', 'health:' + id, 'dashboard'),
     );
     socket.on('directory.changed', () => refresh('members', 'team'));
+    function online() {
+      clearTimeout(retry);
+      retry = undefined;
+      delay = 1000;
+      reconcile();
+      if (!socket.connected) void connect();
+    }
+    function offline() {
+      socket.disconnect();
+      down();
+    }
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
     const poll = setInterval(() => {
       if (!socket.connected) reconcile();
     }, 30000);
     void connect();
     return () => {
       disposed = true;
+      window.removeEventListener('online', online);
+      window.removeEventListener('offline', offline);
       controller.abort();
       clearInterval(poll);
       clearTimeout(retry);

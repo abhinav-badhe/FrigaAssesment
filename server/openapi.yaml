@@ -1,0 +1,1788 @@
+openapi: "3.0.3"
+info:
+  title: "IncidentFlow REST API"
+  version: "1.0.0"
+  description: "Single-team JSON API. All signed-in roles can read business data. Use the same origin; browser writes require exact Origin. Login sets an HttpOnly SameSite=Lax session cookie. Copy data.csrfToken from login or /auth/me into Authorize for protected writes. Do not enter the cookie manually. Replace example IDs and versions. Inputs are strict; text fields are trimmed except passwords. 16 KiB body limit; 180 requests/minute per IP, login and registration share 10 attempts/15 min. Times are UTC. Errors contain a requestId matching X-Request-Id."
+servers:
+  -
+    url: "/"
+paths:
+  /healthz:
+    get:
+      summary: "Process liveness"
+      operationId: "gethealthz"
+      tags: ["operations"]
+      security: []
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Liveness"
+  /readyz:
+    get:
+      summary: "MongoDB readiness after index initialization and ping"
+      operationId: "getreadyz"
+      tags: ["operations"]
+      security: []
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+        '503':
+          description: "MongoDB unavailable"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Readiness"
+  /api/v1/config:
+    get:
+      summary: "Public registration capability"
+      operationId: "getconfig"
+      tags: ["config"]
+      security: []
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Config"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/auth/register:
+    post:
+      summary: "Register a Viewer in the local demo only"
+      operationId: "postauth_register"
+      tags: ["auth"]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Register"
+      responses:
+        '201':
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Account"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '413':
+          $ref: "#/components/responses/Error413"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/auth/login:
+    post:
+      summary: "Sign in and set the session cookie"
+      operationId: "postauth_login"
+      tags: ["auth"]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Login"
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '413':
+          $ref: "#/components/responses/Error413"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/auth/me:
+    get:
+      summary: "Restore session and obtain CSRF token"
+      operationId: "getauth_me"
+      tags: ["auth"]
+      security:
+        -
+          session: []
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Session"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/auth/logout:
+    post:
+      summary: "Revoke sessions on every device and clear cookie"
+      operationId: "postauth_logout"
+      tags: ["auth"]
+      security:
+        -
+          session: []
+          csrf: []
+      responses:
+        '204':
+          description: "All sessions revoked"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '413':
+          $ref: "#/components/responses/Error413"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/users:
+    get:
+      summary: "Admins see all users and roles; others see eligible owner IDs and names"
+      operationId: "getusers"
+      tags: ["users"]
+      security:
+        -
+          session: []
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100000
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Users"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/users/{id}/role:
+    patch:
+      summary: "Admin: change role and revoke sessions"
+      operationId: "patchusers__id__role"
+      tags: ["users"]
+      description: "Cannot remove the last Admin, repeat a role, or demote an active owner to Viewer."
+      security:
+        -
+          session: []
+          csrf: []
+      parameters:
+        -
+          in: "path"
+          name: "id"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleChange"
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChangedMember"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '413':
+          $ref: "#/components/responses/Error413"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/services:
+    get:
+      summary: "Services ordered by normalized name with incident metrics"
+      operationId: "getservices"
+      tags: ["services"]
+      security:
+        -
+          session: []
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100000
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Services"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+    post:
+      summary: "Admin: register an unmonitored service"
+      operationId: "postservices"
+      tags: ["services"]
+      security:
+        -
+          session: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NewService"
+      responses:
+        '201':
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceResponse"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '413':
+          $ref: "#/components/responses/Error413"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/services/{id}:
+    get:
+      summary: "Service details and incident metrics"
+      operationId: "getservices__id_"
+      tags: ["services"]
+      security:
+        -
+          session: []
+      parameters:
+        -
+          in: "path"
+          name: "id"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ServiceResponse"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/services/{id}/health:
+    get:
+      summary: "24-hour sampled availability and up to 30 recent checks"
+      operationId: "getservices__id__health"
+      tags: ["services"]
+      description: "Percent of successful checks including degraded responses; gaps excluded. Latency in ms for successes. Null if insufficient data."
+      security:
+        -
+          session: []
+      parameters:
+        -
+          in: "path"
+          name: "id"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Health"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/demo/services/{id}/simulation:
+    post:
+      summary: "Admin: switch a fixed demo handler"
+      operationId: "postdemo_services__id__simulation"
+      tags: ["demo"]
+      description: "Only in enabled local or hosted assessment mode. Does not accept destinations. Limited to 30 switches/minute."
+      security:
+        -
+          session: []
+          csrf: []
+      parameters:
+        -
+          in: "path"
+          name: "id"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Simulation"
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SimulationResult"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '413':
+          $ref: "#/components/responses/Error413"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/incidents:
+    post:
+      summary: "Engineer or Admin: report an Open incident"
+      operationId: "postincidents"
+      tags: ["incidents"]
+      security:
+        -
+          session: []
+          csrf: []
+      parameters:
+        -
+          in: "header"
+          name: "Idempotency-Key"
+          required: true
+          description: "Stable per reporter and unchanged submission. Retry the same key after a lost response. Changed payload returns 409."
+          schema:
+            type: "string"
+            minLength: 1
+            maxLength: 128
+            pattern: "^[!-~]+$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Report"
+      responses:
+        '200':
+          description: "Identical replay"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentResponse"
+        '201':
+          description: "Created"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentResponse"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '413':
+          $ref: "#/components/responses/Error413"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+    get:
+      summary: "Filter and paginate incident summaries"
+      operationId: "getincidents"
+      tags: ["incidents"]
+      security:
+        -
+          session: []
+      parameters:
+        -
+          name: "page"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100000
+            default: 1
+        -
+          name: "limit"
+          in: "query"
+          schema:
+            type: "integer"
+            minimum: 1
+            maximum: 100
+            default: 20
+        -
+          name: "q"
+          in: "query"
+          schema:
+            type: "string"
+            minLength: 0
+            maxLength: 80
+            description: "Literal case-insensitive title or code substring"
+        -
+          name: "severity"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["CRITICAL","HIGH","MEDIUM","LOW"]
+        -
+          name: "status"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["OPEN","INVESTIGATING","IDENTIFIED","MONITORING","RESOLVED"]
+        -
+          name: "source"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["MANUAL","AUTOMATIC"]
+        -
+          name: "active"
+          in: "query"
+          schema:
+            type: "boolean"
+        -
+          name: "overdue"
+          in: "query"
+          schema:
+            type: "boolean"
+        -
+          name: "serviceId"
+          in: "query"
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+        -
+          name: "assigneeId"
+          in: "query"
+          schema:
+            oneOf:
+              -
+                type: "string"
+                pattern: "^[0-9a-fA-F]{24}$"
+              -
+                type: "string"
+                enum: ["unassigned"]
+        -
+          name: "sort"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["createdAt","updatedAt","dueAt","code"]
+            default: "createdAt"
+        -
+          name: "order"
+          in: "query"
+          schema:
+            type: "string"
+            enum: ["asc","desc"]
+            default: "desc"
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Incidents"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/incidents/{id}:
+    get:
+      summary: "Incident details, chronological events and SLA timing"
+      operationId: "getincidents__id_"
+      tags: ["incidents"]
+      security:
+        -
+          session: []
+      parameters:
+        -
+          in: "path"
+          name: "id"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentResponse"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/incidents/{id}/assignment:
+    patch:
+      summary: "Assign an active incident using its current version"
+      operationId: "patchincidents__id__assignment"
+      tags: ["incidents"]
+      description: "Admin, Engineer reporter or current owner. Other Engineers may only claim an unassigned record for themselves. Only Admins and Engineers are eligible. A stale version returns 409."
+      security:
+        -
+          session: []
+          csrf: []
+      parameters:
+        -
+          in: "path"
+          name: "id"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Assignment"
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentResponse"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '413':
+          $ref: "#/components/responses/Error413"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/incidents/{id}/transitions:
+    post:
+      summary: "Apply one versioned workflow transition"
+      operationId: "postincidents__id__transitions"
+      tags: ["incidents"]
+      description: "Admin or Engineer reporter/owner. OPEN → INVESTIGATING (owner required) → IDENTIFIED → MONITORING → RESOLVED. MONITORING may return to INVESTIGATING. Automatic resolution requires confirmed recovery. Resolved records are immutable. On 409 reload, review and retry with the new version."
+      security:
+        -
+          session: []
+          csrf: []
+      parameters:
+        -
+          in: "path"
+          name: "id"
+          required: true
+          schema:
+            type: "string"
+            pattern: "^[0-9a-fA-F]{24}$"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Transition"
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/IncidentResponse"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '413':
+          $ref: "#/components/responses/Error413"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/dashboard:
+    get:
+      summary: "Team metrics, seven UTC days and latest ten events"
+      operationId: "getdashboard"
+      tags: ["dashboard"]
+      description: "Current overdue counts only active incidents. Compliance (%) and MTTR (minutes) use resolved incidents only and are null without resolutions."
+      security:
+        -
+          session: []
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+  /api/v1/realtime/ticket:
+    post:
+      summary: "Issue a single-use socket credential valid for 15 seconds"
+      operationId: "postrealtime_ticket"
+      tags: ["realtime"]
+      security:
+        -
+          session: []
+          csrf: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/Empty"
+      responses:
+        '200':
+          description: "Success"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Ticket"
+        '400':
+          $ref: "#/components/responses/Error400"
+        '401':
+          $ref: "#/components/responses/Error401"
+        '403':
+          $ref: "#/components/responses/Error403"
+        '404':
+          $ref: "#/components/responses/Error404"
+        '409':
+          $ref: "#/components/responses/Error409"
+        '413':
+          $ref: "#/components/responses/Error413"
+        '429':
+          $ref: "#/components/responses/Error429"
+        '500':
+          $ref: "#/components/responses/Error500"
+        '503':
+          $ref: "#/components/responses/Error503"
+components:
+  securitySchemes:
+    session:
+      type: "apiKey"
+      in: "cookie"
+      name: "incidentflow_session"
+    csrf:
+      type: "apiKey"
+      in: "header"
+      name: "X-CSRF-Token"
+  schemas:
+    Error:
+      type: "object"
+      additionalProperties: false
+      required: ["error"]
+      properties:
+        error:
+          type: "object"
+          additionalProperties: false
+          required: ["code","message","requestId"]
+          properties:
+            code:
+              type: "string"
+            message:
+              type: "string"
+            requestId:
+              type: "string"
+    Page:
+      type: "object"
+      additionalProperties: false
+      required: ["page","limit","total"]
+      properties:
+        page:
+          type: "integer"
+          minimum: 1
+        limit:
+          type: "integer"
+          minimum: 1
+          maximum: 100
+        total:
+          type: "integer"
+          minimum: 0
+    Config:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required: ["registrationEnabled"]
+          properties:
+            registrationEnabled:
+              type: "boolean"
+    Login:
+      type: "object"
+      additionalProperties: false
+      required: ["email","password"]
+      properties:
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 254
+        password:
+          type: "string"
+          minLength: 1
+          maxLength: 128
+          format: "password"
+          writeOnly: true
+    Register:
+      type: "object"
+      additionalProperties: false
+      required: ["name","email","password"]
+      properties:
+        name:
+          type: "string"
+          minLength: 2
+          maxLength: 80
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 254
+        password:
+          type: "string"
+          minLength: 12
+          maxLength: 128
+          description: "At least 12 characters after trimming; stored without trimming."
+          format: "password"
+          writeOnly: true
+    Identity:
+      type: "object"
+      additionalProperties: false
+      required: ["id","name","email","role"]
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        name:
+          type: "string"
+          minLength: 2
+          maxLength: 80
+        email:
+          type: "string"
+          format: "email"
+          maxLength: 254
+        role:
+          type: "string"
+          enum: ["ADMIN","ENGINEER","VIEWER"]
+    Account:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties:
+        data:
+          $ref: "#/components/schemas/Identity"
+    Session:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required: ["user","csrfToken","demoMode"]
+          properties:
+            user:
+              $ref: "#/components/schemas/Identity"
+            csrfToken:
+              type: "string"
+            demoMode:
+              type: "boolean"
+    Member:
+      type: "object"
+      additionalProperties: false
+      required: ["id","name"]
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        name:
+          type: "string"
+          minLength: 2
+          maxLength: 80
+        role:
+          type: "string"
+          enum: ["ADMIN","ENGINEER","VIEWER"]
+    Users:
+      type: "object"
+      additionalProperties: false
+      required: ["data","meta"]
+      properties:
+        data:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Member"
+        meta:
+          $ref: "#/components/schemas/Page"
+    RoleChange:
+      type: "object"
+      additionalProperties: false
+      required: ["role"]
+      properties:
+        role:
+          type: "string"
+          enum: ["ADMIN","ENGINEER","VIEWER"]
+    ChangedMember:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required: ["id","name","role"]
+          properties:
+            id:
+              type: "string"
+              pattern: "^[0-9a-fA-F]{24}$"
+            name:
+              type: "string"
+              minLength: 2
+              maxLength: 80
+            role:
+              type: "string"
+              enum: ["ADMIN","ENGINEER","VIEWER"]
+    Metrics:
+      type: "object"
+      additionalProperties: false
+      required: ["total","active","resolved","activeCritical","overdue","historicalBreaches","slaCompliancePercent","mttrMinutes"]
+      properties:
+        total:
+          type: "integer"
+          minimum: 0
+        active:
+          type: "integer"
+          minimum: 0
+        resolved:
+          type: "integer"
+          minimum: 0
+        activeCritical:
+          type: "integer"
+          minimum: 0
+        overdue:
+          type: "integer"
+          minimum: 0
+        historicalBreaches:
+          type: "integer"
+          minimum: 0
+        slaCompliancePercent:
+          type: "number"
+          minimum: 0
+          maximum: 100
+          nullable: true
+        mttrMinutes:
+          type: "number"
+          minimum: 0
+          nullable: true
+    NewService:
+      type: "object"
+      additionalProperties: false
+      required: ["name"]
+      properties:
+        name:
+          type: "string"
+          minLength: 2
+          maxLength: 100
+          description: "Whitespace collapsed. URL syntax is rejected."
+        description:
+          type: "string"
+          minLength: 0
+          maxLength: 1000
+    Service:
+      type: "object"
+      additionalProperties: false
+      required: ["id","name","description","createdBy","createdAt","health","stats"]
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        name:
+          type: "string"
+          minLength: 2
+          maxLength: 100
+        description:
+          type: "string"
+        createdBy:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        createdAt:
+          type: "string"
+          format: "date-time"
+        health:
+          type: "string"
+          enum: ["UNMONITORED","UNKNOWN","HEALTHY","DEGRADED","FAILED","DOWN"]
+        stats:
+          $ref: "#/components/schemas/Metrics"
+    Services:
+      type: "object"
+      additionalProperties: false
+      required: ["data","meta"]
+      properties:
+        data:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Service"
+        meta:
+          $ref: "#/components/schemas/Page"
+    ServiceResponse:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties:
+        data:
+          $ref: "#/components/schemas/Service"
+    Report:
+      type: "object"
+      additionalProperties: false
+      required: ["title","description","serviceId","severity"]
+      properties:
+        title:
+          type: "string"
+          minLength: 5
+          maxLength: 120
+        description:
+          type: "string"
+          minLength: 10
+          maxLength: 2000
+        serviceId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        severity:
+          type: "string"
+          enum: ["CRITICAL","HIGH","MEDIUM","LOW"]
+      example:
+        title: "Checkout returning HTTP 500"
+        description: "Card payment requests fail at checkout."
+        severity: "CRITICAL"
+        serviceId: "650000000000000000000001"
+    Assignment:
+      type: "object"
+      additionalProperties: false
+      required: ["assigneeId","expectedVersion"]
+      properties:
+        assigneeId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        expectedVersion:
+          type: "integer"
+          minimum: 0
+          maximum: 9007199254740991
+    Transition:
+      oneOf:
+        -
+          type: "object"
+          additionalProperties: false
+          required: ["to","expectedVersion"]
+          properties:
+            to:
+              type: "string"
+              enum: ["INVESTIGATING"]
+            expectedVersion:
+              type: "integer"
+              minimum: 0
+              maximum: 9007199254740991
+            note:
+              type: "string"
+              minLength: 1
+              maxLength: 1000
+              pattern: "\\S"
+        -
+          type: "object"
+          additionalProperties: false
+          required: ["to","expectedVersion","diagnosis"]
+          properties:
+            to:
+              type: "string"
+              enum: ["IDENTIFIED"]
+            expectedVersion:
+              type: "integer"
+              minimum: 0
+              maximum: 9007199254740991
+            diagnosis:
+              type: "string"
+              minLength: 1
+              maxLength: 1000
+              pattern: "\\S"
+        -
+          type: "object"
+          additionalProperties: false
+          required: ["to","expectedVersion","mitigation"]
+          properties:
+            to:
+              type: "string"
+              enum: ["MONITORING"]
+            expectedVersion:
+              type: "integer"
+              minimum: 0
+              maximum: 9007199254740991
+            mitigation:
+              type: "string"
+              minLength: 1
+              maxLength: 1000
+              pattern: "\\S"
+        -
+          type: "object"
+          additionalProperties: false
+          required: ["to","expectedVersion","rootCause","resolution"]
+          properties:
+            to:
+              type: "string"
+              enum: ["RESOLVED"]
+            expectedVersion:
+              type: "integer"
+              minimum: 0
+              maximum: 9007199254740991
+            rootCause:
+              type: "string"
+              minLength: 1
+              maxLength: 1000
+              pattern: "\\S"
+            resolution:
+              type: "string"
+              minLength: 1
+              maxLength: 1000
+              pattern: "\\S"
+      example:
+        to: "RESOLVED"
+        expectedVersion: 4
+        rootCause: "Pool limit reduced"
+        resolution: "Restored and verified pool capacity."
+    Event:
+      type: "object"
+      additionalProperties: false
+      required: ["type","actorType","at","to"]
+      properties:
+        type:
+          type: "string"
+          enum: ["OPENED","ASSIGNED","TRANSITIONED","RECOVERED","RELAPSED"]
+        actorType:
+          type: "string"
+          enum: ["SYSTEM","USER"]
+        actorId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+          nullable: true
+        at:
+          type: "string"
+          format: "date-time"
+        from:
+          type: "string"
+          enum: ["OPEN","INVESTIGATING","IDENTIFIED","MONITORING","RESOLVED",null]
+          nullable: true
+        to:
+          type: "string"
+          enum: ["OPEN","INVESTIGATING","IDENTIFIED","MONITORING","RESOLVED"]
+        previousAssigneeId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+          nullable: true
+        assigneeId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+          nullable: true
+        note:
+          type: "string"
+        eventKey:
+          type: "string"
+    IncidentRow:
+      type: "object"
+      additionalProperties: false
+      required: ["id","code","title","serviceId","reporterId","assigneeId","severity","status","source","version","createdAt","updatedAt","dueAt","simulated","resolvedAt","remainingMs","resolutionMs","overdue","breached"]
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        code:
+          type: "string"
+          pattern: "^INC-[A-F0-9]{8}$"
+        title:
+          type: "string"
+          minLength: 5
+          maxLength: 120
+        serviceId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        reporterId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+          nullable: true
+        assigneeId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+          nullable: true
+        severity:
+          type: "string"
+          enum: ["CRITICAL","HIGH","MEDIUM","LOW"]
+        status:
+          type: "string"
+          enum: ["OPEN","INVESTIGATING","IDENTIFIED","MONITORING","RESOLVED"]
+        source:
+          type: "string"
+          enum: ["MANUAL","AUTOMATIC"]
+        version:
+          type: "integer"
+          minimum: 0
+          maximum: 9007199254740991
+        createdAt:
+          type: "string"
+          format: "date-time"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+        dueAt:
+          type: "string"
+          format: "date-time"
+        simulated:
+          type: "boolean"
+        resolvedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        remainingMs:
+          type: "number"
+          minimum: 0
+          nullable: true
+        resolutionMs:
+          type: "number"
+          minimum: 0
+          nullable: true
+        overdue:
+          type: "boolean"
+        breached:
+          type: "boolean"
+          nullable: true
+    Incidents:
+      type: "object"
+      additionalProperties: false
+      required: ["data","meta"]
+      properties:
+        data:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/IncidentRow"
+        meta:
+          $ref: "#/components/schemas/Page"
+    Incident:
+      type: "object"
+      additionalProperties: false
+      required: ["id","code","title","serviceId","reporterId","assigneeId","severity","status","source","version","createdAt","updatedAt","dueAt","simulated","resolvedAt","remainingMs","resolutionMs","overdue","breached","description","rootCause","resolution","events","firstFailureAt","recoveryConfirmedAt"]
+      properties:
+        id:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        code:
+          type: "string"
+          pattern: "^INC-[A-F0-9]{8}$"
+        title:
+          type: "string"
+          minLength: 5
+          maxLength: 120
+        serviceId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+        reporterId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+          nullable: true
+        assigneeId:
+          type: "string"
+          pattern: "^[0-9a-fA-F]{24}$"
+          nullable: true
+        severity:
+          type: "string"
+          enum: ["CRITICAL","HIGH","MEDIUM","LOW"]
+        status:
+          type: "string"
+          enum: ["OPEN","INVESTIGATING","IDENTIFIED","MONITORING","RESOLVED"]
+        source:
+          type: "string"
+          enum: ["MANUAL","AUTOMATIC"]
+        version:
+          type: "integer"
+          minimum: 0
+          maximum: 9007199254740991
+        createdAt:
+          type: "string"
+          format: "date-time"
+        updatedAt:
+          type: "string"
+          format: "date-time"
+        dueAt:
+          type: "string"
+          format: "date-time"
+        simulated:
+          type: "boolean"
+        resolvedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        remainingMs:
+          type: "number"
+          minimum: 0
+          nullable: true
+        resolutionMs:
+          type: "number"
+          minimum: 0
+          nullable: true
+        overdue:
+          type: "boolean"
+        breached:
+          type: "boolean"
+          nullable: true
+        description:
+          type: "string"
+          minLength: 10
+          maxLength: 2000
+        rootCause:
+          type: "string"
+          nullable: true
+        resolution:
+          type: "string"
+          nullable: true
+        events:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Event"
+        firstFailureAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+        recoveryConfirmedAt:
+          type: "string"
+          format: "date-time"
+          nullable: true
+    IncidentResponse:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties:
+        data:
+          $ref: "#/components/schemas/Incident"
+    Bucket:
+      type: "object"
+      additionalProperties: false
+      required: ["name","count"]
+      properties:
+        name:
+          type: "string"
+        count:
+          type: "integer"
+          minimum: 0
+    Dashboard:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required: ["total","active","resolved","activeCritical","overdue","historicalBreaches","slaCompliancePercent","mttrMinutes","asOf","totalServices","bySeverity","byStatus","byService","daily","recentActivity"]
+          properties:
+            total:
+              type: "integer"
+              minimum: 0
+            active:
+              type: "integer"
+              minimum: 0
+            resolved:
+              type: "integer"
+              minimum: 0
+            activeCritical:
+              type: "integer"
+              minimum: 0
+            overdue:
+              type: "integer"
+              minimum: 0
+            historicalBreaches:
+              type: "integer"
+              minimum: 0
+            slaCompliancePercent:
+              type: "number"
+              minimum: 0
+              maximum: 100
+              nullable: true
+            mttrMinutes:
+              type: "number"
+              minimum: 0
+              nullable: true
+            asOf:
+              type: "string"
+              format: "date-time"
+            totalServices:
+              type: "integer"
+              minimum: 0
+            bySeverity:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/Bucket"
+            byStatus:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/Bucket"
+            byService:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+                required: ["id","name","count"]
+                properties:
+                  id:
+                    type: "string"
+                    pattern: "^[0-9a-fA-F]{24}$"
+                  name:
+                    type: "string"
+                  count:
+                    type: "integer"
+                    minimum: 0
+            daily:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/Bucket"
+            recentActivity:
+              type: "array"
+              items:
+                type: "object"
+                additionalProperties: false
+                required: ["incidentId","code","title","event"]
+                properties:
+                  incidentId:
+                    type: "string"
+                    pattern: "^[0-9a-fA-F]{24}$"
+                  code:
+                    type: "string"
+                    pattern: "^INC-[A-F0-9]{8}$"
+                  title:
+                    type: "string"
+                    minLength: 5
+                    maxLength: 120
+                  event:
+                    $ref: "#/components/schemas/Event"
+    Sample:
+      type: "object"
+      additionalProperties: false
+      required: ["slot","checkedAt","result","missedBefore"]
+      properties:
+        slot:
+          type: "string"
+          format: "date-time"
+        intervalMs:
+          type: "integer"
+          minimum: 0
+        checkedAt:
+          type: "string"
+          format: "date-time"
+        result:
+          type: "string"
+          enum: ["HEALTHY","DEGRADED","FAILED","UNKNOWN"]
+        durationMs:
+          type: "number"
+          minimum: 0
+        httpStatus:
+          type: "integer"
+          minimum: 0
+        failureKind:
+          type: "string"
+          enum: ["HTTP","CONNECTION","TIMEOUT"]
+        missedBefore:
+          type: "integer"
+          minimum: 0
+    Health:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required: ["serviceId","enabled","simulated","stale","health","mode","intervalSeconds","failures","successes","lastCheckedAt","sampleCount","availability","averageLatencyMs","incident","history"]
+          properties:
+            serviceId:
+              type: "string"
+              pattern: "^[0-9a-fA-F]{24}$"
+            enabled:
+              type: "boolean"
+            simulated:
+              type: "boolean"
+            stale:
+              type: "boolean"
+            health:
+              type: "string"
+              enum: ["UNMONITORED","UNKNOWN","HEALTHY","DEGRADED","FAILED","DOWN"]
+            mode:
+              type: "string"
+              enum: ["healthy","slow","error","timeout",null]
+              nullable: true
+            intervalSeconds:
+              type: "integer"
+              minimum: 0
+            failures:
+              type: "integer"
+              minimum: 0
+            successes:
+              type: "integer"
+              minimum: 0
+            lastCheckedAt:
+              type: "string"
+              format: "date-time"
+              nullable: true
+            sampleCount:
+              type: "integer"
+              minimum: 0
+            availability:
+              type: "number"
+              minimum: 0
+              maximum: 100
+              nullable: true
+            averageLatencyMs:
+              type: "number"
+              minimum: 0
+              nullable: true
+            incident:
+              type: "object"
+              additionalProperties: false
+              required: ["id","code","recovered"]
+              properties:
+                id:
+                  type: "string"
+                  pattern: "^[0-9a-fA-F]{24}$"
+                code:
+                  type: "string"
+                  pattern: "^INC-[A-F0-9]{8}$"
+                recovered:
+                  type: "boolean"
+              nullable: true
+            history:
+              type: "array"
+              items:
+                $ref: "#/components/schemas/Sample"
+    Simulation:
+      type: "object"
+      additionalProperties: false
+      required: ["mode"]
+      properties:
+        mode:
+          type: "string"
+          enum: ["healthy","slow","error","timeout"]
+    SimulationResult:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required: ["serviceId","mode"]
+          properties:
+            serviceId:
+              type: "string"
+              pattern: "^[0-9a-fA-F]{24}$"
+            mode:
+              type: "string"
+              enum: ["healthy","slow","error","timeout"]
+    Ticket:
+      type: "object"
+      additionalProperties: false
+      required: ["data"]
+      properties:
+        data:
+          type: "object"
+          additionalProperties: false
+          required: ["ticket"]
+          properties:
+            ticket:
+              type: "string"
+    Empty:
+      type: "object"
+      additionalProperties: false
+      properties: {}
+    Liveness:
+      type: "object"
+      additionalProperties: false
+      required: ["status"]
+      properties:
+        status:
+          type: "string"
+          enum: ["ok"]
+    Readiness:
+      type: "object"
+      additionalProperties: false
+      required: ["status"]
+      properties:
+        status:
+          type: "string"
+          enum: ["ready","unavailable"]
+  responses:
+    Error400:
+      description: "Malformed or invalid request, invalid reference format or ineligible owner"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error401:
+      description: "Invalid credentials, expired or revoked session"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error403:
+      description: "Invalid Origin, CSRF token or insufficient permission"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error404:
+      description: "Resource missing or feature disabled"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error409:
+      description: "Duplicate, stale version, invalid transition, ownership or role conflict"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error413:
+      description: "Request exceeds 16 KiB"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error429:
+      description: "Rate limit exceeded"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error500:
+      description: "Unexpected error"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Error503:
+      description: "Database or service unavailable"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

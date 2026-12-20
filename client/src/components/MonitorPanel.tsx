@@ -45,9 +45,9 @@ function Simulator({ id, mode }: { id: string; mode: Mode }) {
     <div className="space-y-3 border-t border-border pt-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h3>Local simulator · {human(mode)}</h3>
+          <h3>Simulator · {human(mode)}</h3>
           <p className="mt-1 text-xs text-muted-foreground">
-            Only this local handler changes, starting with the next check.
+            Only this isolated handler changes, starting with the next check.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -86,7 +86,7 @@ function Simulator({ id, mode }: { id: string; mode: Mode }) {
       {confirm && (
         <Modal
           title={choice === 'slow' ? 'Simulate delay' : 'Simulate outage'}
-          description="Only the local demo handler changes. Three consecutive failures open one simulated incident. Restore the service to begin recovery."
+          description="Only the isolated demo handler changes. Three consecutive failures open one simulated incident. Restore the service to begin recovery."
           onClose={() => setConfirm(false)}
           busy={change.isPending}
         >
@@ -127,7 +127,7 @@ export function MonitorPanel({ id }: { id: string }) {
           Monitoring
         </h2>
         <span className="text-xs text-muted-foreground">
-          {d.simulated ? 'Local demo · ' : ''}
+          {d.simulated ? 'Demo · ' : ''}
           {d.enabled ? 'Every ' + d.intervalSeconds + 's' : 'Checks disabled'}
         </span>
       </div>

@@ -57,7 +57,11 @@ export function Workflow({ doc }: { doc: Incident }) {
                   ? 'outline'
                   : 'default'
               }
-              onClick={() => setEditing({ action, original: doc })}
+              onClick={(event) => {
+                // WebKit doesn't focus a clicked button before opening the dialog.
+                event.currentTarget.focus();
+                setEditing({ action, original: doc });
+              }}
             >
               {action === 'ASSIGN' ? <UserPlus /> : action === 'CLAIM' ? <UserCheck /> : null}
               {label(action, doc)}

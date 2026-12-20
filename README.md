@@ -8,7 +8,7 @@ An engineer responding to a payment outage needs to know who owns it, what chang
 
 **Author** Abhinav Badhe · **Project** Frigga Cloud Labs Software Developer Intern assessment
 
-> **Build status — design draft.** This README specifies the intended implementation. Commands, endpoints, screenshots, test results and Code0 activities require verification against the finished repository. The examples use fictional data.
+> **Assessment build.** The local application uses fictional demo fixtures and controlled loopback monitoring. See [requirement coverage](docs/traceability.md), [OpenAPI](server/openapi.yaml), [socket protocol](docs/realtime.md) and [deployment and rollback](docs/deployment.md). Remote CI, hosting and personal Code0 evidence are not implied by local results.
 
 [Demo](#demo-walkthrough) · [Setup](#local-setup) · [Architecture](#architecture) · [Monitoring](#service-monitoring) · [Permissions](#permissions) · [API](#api-contract) · [Tests](#testing) · [Code0](#ai-development-experience)
 
@@ -86,7 +86,7 @@ These commands define the expected npm workspace scripts. Run from the repositor
    npm run dev
    ```
 
-4. Visit [the React app](http://localhost:5173) and sign in with a generated demo account. Check [readiness](http://localhost:4000/readyz); Swagger UI at `/docs` is planned for the documentation phase. Proxy `/api`, `/docs`, `/openapi.json` and `/socket.io` through Vite to port 4000, including WebSocket upgrades.
+4. Visit [the React app](http://localhost:5173) and sign in with a generated demo account. Check [readiness](http://localhost:4000/readyz); open [Swagger UI](http://localhost:5173/docs/) or [the JSON contract](http://localhost:5173/openapi.json). Proxy `/api`, `/docs`, `/openapi.json` and `/socket.io` through Vite to port 4000, including WebSocket upgrades.
 
 ### Repeatable demo data
 
@@ -196,7 +196,7 @@ As Admin, visit **Services → Payment API**, select HTTP 503 and click **Simula
 **API** (relative to `/api/v1`):
 
 - `GET /services/:id/health` — authenticated; returns `data` with current health, enabled/stale flags, simulation mode, interval, streaks, active automatic incident and recovery state, last check time, 24-hour sample count, sampled availability (%) and mean successful latency (ms), and up to 30 newest checks. Empty metrics are null. No fabricated rows for missing intervals. Samples expire via MongoDB TTL after seven days.
-- `POST /demo/services/:id/simulation` — local demo only, Admin, exact origin, CSRF and rate limit. JSON: `{"mode":"error"}`; choices: `healthy`, `slow` (~1100 ms), `error` (503), `timeout`. No URL, host, port, path or other fields accepted. A mode change affects the next check, not a check already underway.
+- `POST /demo/services/:id/simulation` — local demo or explicitly isolated hosted assessment, Admin, exact origin, CSRF and rate limit. JSON: `{"mode":"error"}`; choices: `healthy`, `slow` (~1100 ms), `error` (503), `timeout`. No URL, host, port, path or other fields accepted. A mode change affects the next check, not a check already underway.
 - `POST /realtime/ticket` — for split hosting only. Authenticated same-origin request with CSRF and empty JSON object. Returns a single-use opaque socket ticket, valid for 15 seconds and never sent in a URL.
 
 ### Live transport and deployment boundary
@@ -327,10 +327,12 @@ For a larger installation, move long event histories to a separate collection wi
 
 Base path `/api/v1`. Send JSON. Require a signed-in user for all business routes and enforce the permissions table. Login and enabled demo registration are public. Include the CSRF token on authenticated writes.
 
-Maintain `server/openapi.yaml` as the OpenAPI 3.0.3 contract. Serve Swagger UI at `/docs` and the machine-readable document at `/openapi.json` in development. Document cookie authentication, `X-CSRF-Token`, `Idempotency-Key`, role restrictions, pagination, examples and error responses. In Swagger UI, log in on the same origin, obtain the CSRF token from `/auth/me` and supply the header before trying a mutation. Validate the document in CI and compare sample responses with schemas.
+[OpenAPI 3.0.3](server/openapi.yaml) covers the REST contract. Development only: `/docs/` and `/openapi.json`. Use the app origin, not the backend port, to satisfy Origin checks. The browser manages the HttpOnly cookie. In Swagger UI, log in on the same origin, obtain the CSRF token from `/auth/me` and supply the header before trying a mutation. Use **Authorize → csrf**, then supply a distinct Idempotency-Key per report. Reuse it only when retrying the same payload. Do not paste session cookies into Swagger.
 
 | Method | Route | Success | Purpose |
 | --- | --- | --- | --- |
+| GET | `/config` | 200 | Public registration capability |
+| POST | `/realtime/ticket` | 200 | Single-use socket credential for split hosting |
 | POST | `/auth/register` | 201 | Create a Viewer in demo mode |
 | POST | `/auth/login` | 200 | Set the session cookie |
 | GET | `/auth/me` | 200 | Restore the current user |
@@ -339,14 +341,17 @@ Maintain `server/openapi.yaml` as the OpenAPI 3.0.3 contract. Serve Swagger UI a
 | GET | `/services` | 200 | List registered services |
 | POST | `/services` | 201 | Add a named service |
 | PATCH | `/users/:id/role` | 200 | Admin changes a team role |
+| GET | `/services/:id` | 200 | Service metadata and incident metrics |
 | GET | `/services/:id/health` | 200 | Read recent checks and rolling metrics |
-| POST | `/demo/services/:id/simulation` | 200 | Local Admin selects `healthy`, `slow`, `error` or `timeout` |
+| POST | `/demo/services/:id/simulation` | 200 | Authorized demo Admin selects `healthy`, `slow`, `error` or `timeout` |
 | POST | `/incidents` | 201 or 200 | Report a new incident |
 | GET | `/incidents` | 200 | Search and paginate the queue |
 | GET | `/incidents/:id` | 200 | Read details and timeline |
 | PATCH | `/incidents/:id/assignment` | 200 | Set `assigneeId` with `expectedVersion` |
 | POST | `/incidents/:id/transitions` | 200 | Validate and apply a state change |
 | GET | `/dashboard` | 200 | Return team metrics, severity counts and recent activity |
+
+Outside the version prefix, `GET /healthz` checks the process; `GET /readyz` checks MongoDB and returns 503 while unavailable.
 
 **Create** with `POST /api/v1/incidents`. Supply a fresh `Idempotency-Key` and valid `X-CSRF-Token`. Replace the example service ID with one returned by `GET /services`.
 
@@ -405,19 +410,22 @@ Use `400` for malformed input or missing fields, `401` for an absent or invalid 
 
 Proposed limits are 5–120 characters for titles, 10–2,000 for descriptions, 1–1,000 for required notes after trimming, 80 for search and 1–100 for page size. Document any implementation changes.
 
-**Deployment boundary** — Use fictional records in the shared demo. Bind the simulator locally. Reject `DEMO_MODE=true` in production and disable registration, demo handlers and simulation controls there. Keep monitoring disabled outside the local demo until trusted production targets are configured. Never expose the interactive API console or test credentials on a public deployment by default.
+**Deployment boundary** — Use fictional records in the shared demo. Bind the simulator locally. Reject `DEMO_MODE=true` in production and disable registration, demo handlers and simulation controls there. A separate [hosted assessment](docs/deployment.md#isolated-hosted-assessment) can explicitly enable the same fixed internal targets on an isolated database. It never enables public registration, production target checks or development documentation. Never expose the interactive API console or test credentials on a public deployment by default.
 
 ## Testing
 
-Run these root scripts after implementing the workspaces. Use a disposable, separate MongoDB test database. Abort the test run if its URI targets the development database or the database name does not end in `_test`.
+Run from the repository root with Node 24, npm and OpenSSL (Git for Windows also supplies it). The suites launch their own disposable loopback mongod processes named `incidentflow_test`; they never select a database from the development environment. The first run downloads the MongoDB binary. Destructive test setup verifies the target first.
 
 ```bash
 npm run lint
 npm run typecheck
 npm test
-npm run docs:validate  # planned for the OpenAPI phase
+npm run docs:validate
+npm run format:check
+npm run security:scan
+npm audit
 npm run build
-npx playwright install chromium
+npx playwright install chromium firefox webkit
 npm run test:e2e
 ```
 
@@ -449,17 +457,19 @@ npm run test:e2e
 | Two Playwright browser contexts, one offline briefly | Second dashboard catches up on reconnect without duplicate history |
 | Seed twice and validate OpenAPI examples | Stable fixture counts and matching response shapes |
 
-Use fake timers and injected probe responses for deterministic tests. Playwright should launch the app against the isolated test database using dedicated fixtures. Keep local demo seeding separate from test setup.
+Vitest uses deterministic samples, controlled HTTP handlers, fake timers and isolated databases. Playwright runs five workflows per browser plus an HTTPS split-origin smoke test in Chromium. Each scenario owns its fixtures, limiter and database.
 
-**Phase 4 verification (20 December 2026).** On Windows with Node 24, `npm run format`, `npm run lint`, `npm run typecheck` and `npm run build` completed successfully. `npm test` passed 76 server and 9 React tests. Playwright ran five Chrome scenarios against the built client, the Express API and disposable MongoDB, all passing. No tests failed or were skipped in the final run. `npm audit` reported zero known vulnerabilities at verification time. These results do not verify a hosted deployment.
+**Phase 5 local verification (20 December 2026, Windows, Node 24).** Formatting, ESLint, strict TypeScript, OpenAPI validation (21 operations and two request examples), the production builds and dependency audit passed. The audit reported zero known vulnerabilities at verification time. A clean temporary workspace installed with `npm ci --strict-peer-deps` and produced builds and JUnit reports. The final local run passed 82 server tests, 9 frontend tests and 16 Playwright tests (five workflows on each of Chromium, Firefox and WebKit plus one Chromium split-origin HTTPS check). No final failures or skips. The [coverage matrix](docs/traceability.md) maps checks to requirements. Neither a remote Actions run nor a hosted deployment is claimed.
+
+**Cross-browser regression evidence.** The 360px dashboard could exceed the viewport while a responsive chart was resizing. An explicit single-column mobile track and a settled-width assertion cover this. WebKit did not focus a mouse-clicked workflow opener before the dialog mounted; the opener now receives focus explicitly so Escape restores it. A disconnected Viewer could wait for the fallback poll after reconnect. Browser online/offline events now trigger immediate reconciliation and reconnect, and the live scenario checks the recovered timeline and dashboard across sessions.
 
 **Regression evidence.** A first Chrome run flagged a check-history region that keyboard users could not scroll. The region is now named and focusable, with a compact list on narrow screens. Desktop and mobile monitoring accessibility checks passed on rerun. Sharing one browser-test server also exhausted the normal request budget across scenarios; each scenario now owns a fresh app and database instead of relaxing the application's rate limits.
 
 ## DevOps and operations
 
 1. **Version control.** Commit coherent working changes with clear messages. Keep the root lockfile and `.env.example` in Git. Ignore local secrets, dependencies, coverage, build output and logs.
-2. **Continuous integration.** On pull requests and pushes to main, start a disposable MongoDB service, install with `npm ci`, then run lint, type checks, tests, OpenAPI validation, the production build and a Chromium smoke test. Fail the job on any failed check.
-3. **Release.** Build the client and server. The proposed `npm start` script runs compiled Express code, serving the React build and API from one origin. Route API requests before the SPA fallback. Supply deployment secrets through the host.
+2. **Continuous integration.** [GitHub Actions](.github/workflows/ci.yml) installs the lockfile, verifies formatting, types, lint, contracts, secrets and dependencies, runs isolated MongoDB and browser tests, then packages builds. No automatic deployment.
+3. **Release.** Build the client and server. The `npm start` script runs compiled Express code, serving the React build and API from one origin. Route API requests before the SPA fallback. Supply deployment secrets through the host.
 4. **Readiness and logging.** `GET /healthz` reports process liveness. `GET /readyz` checks MongoDB connectivity and returns 503 when unavailable. Log request ID, method, route template, duration and status. On shutdown, stop the scheduler, cancel outstanding probes, close sockets, stop accepting requests and close the database connection.
 5. **Verification and rollback.** Smoke-test login, creation, persistence and resolution with fictional data. If checks fail, restore the previous compatible build and repeat the checks. Review database compatibility separately before reversing schema changes.
 

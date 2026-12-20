@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import swagger from 'swagger-ui-express';
+import { parse as parseYaml } from 'yaml';
 import { z } from 'zod';
 import { parse } from './middleware/input.ts';
 import express from 'express';
@@ -27,6 +30,7 @@ export function createApp(
 ) {
   const app = express();
   app.disable('x-powered-by');
+  if (config.TRUST_PROXY_HOPS === 1) app.set('trust proxy', 1);
   app.use(requestLog, helmet());
   app.get('/healthz', (_req, res) => res.json({ status: 'ok' }));
   app.get('/readyz', async (_req, res) => {
@@ -36,6 +40,22 @@ export function createApp(
       .status(ready ? 200 : 503)
       .json({ status: ready ? 'ready' : 'unavailable' });
   });
+  if (config.NODE_ENV === 'development') {
+    const contract = parseYaml(readFileSync(new URL('../openapi.yaml', import.meta.url), 'utf8'));
+    app.get('/openapi.json', (_req, res) => res.json(contract));
+    app.use(
+      '/docs',
+      swagger.serve,
+      swagger.setup(null, {
+        swaggerOptions: { url: '/openapi.json', validatorUrl: null, persistAuthorization: false },
+        customSiteTitle: 'IncidentFlow API',
+      }),
+    );
+  } else {
+    app.use(['/docs', '/openapi.json'], (_req, _res, next) =>
+      next(new AppError(404, 'NOT_FOUND', 'Resource not found.')),
+    );
+  }
   const api = express.Router();
   api.use((_req, res, next) => {
     res.locals.live = live;

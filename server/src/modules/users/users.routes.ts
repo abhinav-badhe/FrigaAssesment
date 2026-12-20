@@ -1,3 +1,4 @@
+import { pagination } from '../../middleware/input.ts';
 import { Router } from 'express';
 import { z } from 'zod';
 import type { Config } from '../../config/env.ts';
@@ -7,10 +8,7 @@ import { User, roles } from './user.model.ts';
 import { changeRole } from './roles.ts';
 
 const roleBody = z.strictObject({ role: z.enum(roles) });
-const pagination = z.strictObject({
-  page: z.coerce.number().int().min(1).max(100000).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-});
+
 export function userRoutes(config: Config) {
   const router = Router();
   router.get('/', requireAuth(config), async (req, res) => {

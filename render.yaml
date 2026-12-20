@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: incidentflow-api
+    runtime: node
+    plan: free
+    autoDeploy: false
+    buildCommand: npm ci --include=dev --strict-peer-deps && npm run build -w server
+    startCommand: npm start
+    healthCheckPath: /readyz
+    envVars:
+      - key: NODE_VERSION
+        value: '24'
+      - key: NODE_ENV
+        value: production
+      - key: APP_ORIGIN
+        sync: false
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: DEMO_MODE
+        value: 'false'
+      - key: HOSTED_ASSESSMENT
+        value: 'false'
+      - key: MONITOR_ENABLED
+        value: 'false'

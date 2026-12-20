@@ -351,7 +351,7 @@ export default function Dashboard() {
       ) : (
         <>
           <Metrics data={d} />
-          <div className="grid gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)] md:grid-cols-[minmax(0,1.25fr)_minmax(310px,1fr)]">
+          <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(360px,1fr)] md:grid-cols-[minmax(0,1.25fr)_minmax(310px,1fr)]">
             <Trend days={d.daily} />
             <Severity data={d} />
             <Card className="p-0">

@@ -201,9 +201,17 @@ export class Monitor {
     this.live = live;
     this.interval = config.CHECK_INTERVAL_SECONDS * 1000;
   }
+  get hosted() {
+    return (
+      this.config.HOSTED_ASSESSMENT &&
+      this.config.NODE_ENV === 'production' &&
+      !this.config.DEMO_MODE
+    );
+  }
   get enabled() {
     return (
-      this.config.DEMO_MODE && this.config.MONITOR_ENABLED && this.config.NODE_ENV !== 'production'
+      this.config.MONITOR_ENABLED &&
+      (this.hosted || (this.config.DEMO_MODE && this.config.NODE_ENV !== 'production'))
     );
   }
   get running() {

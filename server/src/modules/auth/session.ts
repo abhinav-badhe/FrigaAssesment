@@ -59,12 +59,22 @@ export async function authenticate(config: Config, token: unknown) {
     issuer,
     audience,
     algorithms: ['HS256'],
+    maxTokenAge: config.SESSION_MINUTES * 60,
     requiredClaims: ['exp', 'jti', 'sub', 'iat'],
   }).catch(() => {
     throw invalidSession();
   });
   const { sub, jti, version, exp } = verified.payload;
-  if (!exp || !sub || !/^[a-f\d]{24}$/.test(sub) || !jti || typeof version !== 'number')
+  if (
+    !exp ||
+    !sub ||
+    !/^[a-f\d]{24}$/.test(sub) ||
+    typeof jti !== 'string' ||
+    !jti ||
+    typeof version !== 'number' ||
+    !Number.isSafeInteger(version) ||
+    version < 0
+  )
     throw invalidSession();
   const user = await User.findOne({ _id: sub, sessionVersion: version });
   if (!user) throw invalidSession();
