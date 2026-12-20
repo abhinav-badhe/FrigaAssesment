@@ -19,6 +19,7 @@
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm test -w server",
     "seed": "npm run seed -w server",
+    "seed:showcase": "npm run seed -w server -- --showcase",
     "demo:reset-passwords": "npm run demo:reset-passwords -w server",
     "start": "npm start -w server"
   },

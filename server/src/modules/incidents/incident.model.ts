@@ -1,8 +1,7 @@
 import { Schema, model, type InferSchemaType } from 'mongoose';
 import { probeKeys } from '../services/service.model.ts';
 
-const states = ['OPEN', 'INVESTIGATING', 'IDENTIFIED', 'MONITORING', 'RESOLVED'] as const;
-const targets = { CRITICAL: 1, HIGH: 4, MEDIUM: 12, LOW: 24 } as const;
+import { states, severities, deadline } from './domain.ts';
 const owner = { type: Schema.Types.ObjectId, ref: 'User', default: null } as const;
 const note = { type: String, trim: true, maxlength: 1000, minlength: 1 } as const;
 const eventSchema = new Schema(
@@ -52,7 +51,7 @@ const schema = new Schema(
     requestKey: { type: String, trim: true, minlength: 1, maxlength: 128, immutable: true },
     requestHash: { type: String, match: /^[a-f0-9]{64}$/, immutable: true },
     fixtureKey: { type: String, immutable: true },
-    severity: { type: String, enum: Object.keys(targets), required: true, immutable: true },
+    severity: { type: String, enum: severities, required: true, immutable: true },
     status: { type: String, enum: states, required: true, default: 'OPEN' },
     createdAt: { type: Date, default: Date.now, immutable: true, required: true },
     dueAt: { type: Date, required: true, immutable: true },
@@ -71,10 +70,8 @@ const schema = new Schema(
 schema.pre('validate', function () {
   const automatic = this.source === 'AUTOMATIC';
   const resolved = this.status === 'RESOLVED';
-  if (this.isNew && this.createdAt && this.severity in targets) {
-    this.dueAt = new Date(
-      this.createdAt.getTime() + targets[this.severity as keyof typeof targets] * 3600000,
-    );
+  if (this.isNew && this.createdAt && severities.includes(this.severity)) {
+    this.dueAt = deadline(this.createdAt, this.severity);
   }
   if (automatic) {
     if (this.reporterId || this.requestKey || this.requestHash || !this.firstFailureAt)

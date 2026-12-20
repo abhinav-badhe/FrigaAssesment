@@ -10,6 +10,10 @@ import { requestLog, handleError, AppError } from './middleware/http.ts';
 import { trustedOrigin } from './modules/auth/session.ts';
 import { authRoutes } from './modules/auth/auth.routes.ts';
 import { userRoutes } from './modules/users/users.routes.ts';
+import { incidentRoutes } from './modules/incidents/incident.routes.ts';
+import { serviceRoutes } from './modules/services/service.routes.ts';
+import { dashboardRoute } from './modules/dashboard/dashboard.ts';
+import { requireAuth } from './modules/auth/session.ts';
 
 export function createApp(config: Config) {
   const app = express();
@@ -39,13 +43,16 @@ export function createApp(config: Config) {
   );
   api.use(trustedOrigin(config), express.json({ limit: '16kb', strict: true }), cookieParser());
   api.get('/config', (_req, res) => res.json({ data: { registrationEnabled: config.DEMO_MODE } }));
-  api.use(['/auth', '/users'], (_req, _res, next) => {
+  api.use(['/auth', '/users', '/incidents', '/services', '/dashboard'], (_req, _res, next) => {
     if (!databaseAvailable())
       throw new AppError(503, 'DATABASE_UNAVAILABLE', 'Database unavailable. Try again shortly.');
     next();
   });
   api.use('/auth', authRoutes(config));
   api.use('/users', userRoutes(config));
+  api.use('/services', requireAuth(config), serviceRoutes);
+  api.use('/incidents', requireAuth(config), incidentRoutes);
+  api.get('/dashboard', requireAuth(config), dashboardRoute);
   app.use('/api/v1', api);
   const missing = () => new AppError(404, 'NOT_FOUND', 'Resource not found.');
   app.use('/api', (_req, _res, next) => next(missing()));

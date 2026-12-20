@@ -1,6 +1,7 @@
 import { readConfig } from '../config/env.ts';
 import { connectDatabase, disconnectDatabase } from '../database/connection.ts';
 import { assertDemoTarget, populateDemo } from './demo.ts';
+import { populateIncidents } from './incident-fixtures.ts';
 
 const config = readConfig(process.env);
 assertDemoTarget(config);
@@ -11,6 +12,8 @@ try {
     // Only an interactive local terminal receives the initial password, never Pino or CI.
     process.stdout.write(email + '    ' + password + '\n');
   }, process.argv.includes('--reset-passwords'));
+  if (!process.argv.includes('--reset-passwords'))
+    await populateIncidents(process.argv.includes('--showcase'));
   console.log(
     'Demo operation complete. Store any new passwords privately; they will not be shown again.',
   );
