@@ -1,3 +1,5 @@
+import type { Monitor } from '../monitoring/engine.ts';
+import { isStale } from '../monitoring/policy.ts';
 import { Router } from 'express';
 import { z } from 'zod';
 import { AppError } from '../../middleware/http.ts';
@@ -22,44 +24,52 @@ const body = z.strictObject({
     ),
   description: z.string().trim().max(1000).default(''),
 });
-function present(doc: InstanceType<typeof Service>, row?: Counts) {
-  return {
-    id: doc.id,
-    name: doc.name,
-    description: doc.description,
-    createdBy: doc.createdBy,
-    createdAt: doc.createdAt,
-    health: doc.probeKey ? doc.health : 'UNMONITORED',
-    stats: metrics(row),
-  };
+export function serviceRoutes(monitor: Monitor) {
+  function present(doc: InstanceType<typeof Service>, row?: Counts) {
+    return {
+      id: doc.id,
+      name: doc.name,
+      description: doc.description,
+      createdBy: doc.createdBy,
+      createdAt: doc.createdAt,
+      health: !doc.probeKey
+        ? 'UNMONITORED'
+        : !monitor.running || isStale(doc.lastCheckedAt, monitor.interval)
+          ? 'UNKNOWN'
+          : doc.health,
+      stats: metrics(row),
+    };
+  }
+  async function withStats(docs: InstanceType<typeof Service>[]) {
+    const rows = await Incident.aggregate<Counts>([
+      { $match: { serviceId: { $in: docs.map((doc) => doc._id) } } },
+      groupMetrics(new Date(), true),
+    ]);
+    const counts = new Map(rows.map((row) => [String(row._id), row]));
+    return docs.map((doc) => present(doc, counts.get(doc.id)));
+  }
+  const serviceRoutes = Router();
+  serviceRoutes.get('/', async (req, res) => {
+    const { page, limit } = parse(pagination, req.query);
+    const [docs, total] = await Promise.all([
+      Service.find()
+        .sort({ nameNormalized: 1, _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit),
+      Service.countDocuments(),
+    ]);
+    res.json({ data: await withStats(docs), meta: { page, limit, total } });
+  });
+  serviceRoutes.get('/:id', async (req, res) => {
+    const service = await Service.findById(parse(objectId, req.params.id));
+    if (!service) throw new AppError(404, 'NOT_FOUND', 'Service not found.');
+    res.json({ data: (await withStats([service]))[0] });
+  });
+  serviceRoutes.post('/', requireRole('ADMIN'), requireCsrf, async (req, res) => {
+    const input = parse(body, req.body);
+    const doc = await new Service({ ...input, createdBy: res.locals.user.id }).save();
+    res.locals.live.service(doc.id);
+    res.status(201).json({ data: present(doc) });
+  });
+  return serviceRoutes;
 }
-async function withStats(docs: InstanceType<typeof Service>[]) {
-  const rows = await Incident.aggregate<Counts>([
-    { $match: { serviceId: { $in: docs.map((doc) => doc._id) } } },
-    groupMetrics(new Date(), true),
-  ]);
-  const counts = new Map(rows.map((row) => [String(row._id), row]));
-  return docs.map((doc) => present(doc, counts.get(doc.id)));
-}
-export const serviceRoutes = Router();
-serviceRoutes.get('/', async (req, res) => {
-  const { page, limit } = parse(pagination, req.query);
-  const [docs, total] = await Promise.all([
-    Service.find()
-      .sort({ nameNormalized: 1, _id: 1 })
-      .skip((page - 1) * limit)
-      .limit(limit),
-    Service.countDocuments(),
-  ]);
-  res.json({ data: await withStats(docs), meta: { page, limit, total } });
-});
-serviceRoutes.get('/:id', async (req, res) => {
-  const service = await Service.findById(parse(objectId, req.params.id));
-  if (!service) throw new AppError(404, 'NOT_FOUND', 'Service not found.');
-  res.json({ data: (await withStats([service]))[0] });
-});
-serviceRoutes.post('/', requireRole('ADMIN'), requireCsrf, async (req, res) => {
-  const input = parse(body, req.body);
-  const doc = await new Service({ ...input, createdBy: res.locals.user.id }).save();
-  res.status(201).json({ data: present(doc) });
-});

@@ -72,7 +72,15 @@ export default function Details() {
                 ),
                 Assignee: person(doc.assigneeId),
                 Reporter: doc.reporterId ? person(doc.reporterId) : 'System',
-                Source: human(doc.source),
+                Source: doc.simulated ? 'Automatic · Simulation' : human(doc.source),
+                ...(doc.firstFailureAt ? { 'First failure': dateTime(doc.firstFailureAt) } : {}),
+                ...(doc.source === 'AUTOMATIC'
+                  ? {
+                      Recovery: doc.recoveryConfirmedAt
+                        ? dateTime(doc.recoveryConfirmedAt)
+                        : 'Not confirmed',
+                    }
+                  : {}),
                 Created: dateTime(doc.createdAt),
                 'SLA deadline': dateTime(doc.dueAt),
                 'SLA status': <Sla row={doc} now={now} />,

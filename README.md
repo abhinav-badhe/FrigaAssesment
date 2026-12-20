@@ -37,7 +37,7 @@ An engineer responding to a payment outage needs to know who owns it, what chang
 
 Refresh the page to demonstrate persistence. Open the same incident in two tabs before a change to demonstrate how stale edits are handled. The timestamps above illustrate the calculation. A live demo uses server time.
 
-**Screenshots or recording pending.** Capture the dashboard, filtered queue and resolved timeline using demo data. Place screenshots in `docs/screenshots/` and embed them here, or add a short accessible recording. Hide credentials and personal data.
+**Demo screenshots:** [Dashboard](docs/screenshots/dashboard.png), [queue](docs/screenshots/queue.png), [resolved incident](docs/screenshots/resolved.png). Capture the dashboard, filtered queue and resolved timeline using demo data. Place screenshots in `docs/screenshots/` and embed them here, or add a short accessible recording. Hide credentials and personal data.
 
 ## Scope and build order
 
@@ -55,7 +55,7 @@ Test each stage and record genuine Code0 work as it happens. If time is limited,
 
 ## Local setup
 
-These commands define the expected npm workspace scripts. Run from the repository root after cloning the public repository. The target environment is Node.js 22.14 or later in the 22.x line, npm and a running local MongoDB instance or a dedicated MongoDB Atlas development database.
+These commands define the expected npm workspace scripts. Run from the repository root after cloning the public repository. The target environment is Node.js 24.x, npm and a running local MongoDB instance or a dedicated MongoDB Atlas development database.
 
 1. Install the locked dependencies and create the server environment file.
 
@@ -86,7 +86,7 @@ These commands define the expected npm workspace scripts. Run from the repositor
    npm run dev
    ```
 
-4. Visit [the React app](http://localhost:5173) and sign in with a generated demo account. Check [readiness](http://localhost:4000/readyz) and open [Swagger UI](http://localhost:5173/docs). Proxy `/api`, `/docs`, `/openapi.json` and `/socket.io` through Vite to port 4000, including WebSocket upgrades.
+4. Visit [the React app](http://localhost:5173) and sign in with a generated demo account. Check [readiness](http://localhost:4000/readyz); Swagger UI at `/docs` is planned for the documentation phase. Proxy `/api`, `/docs`, `/openapi.json` and `/socket.io` through Vite to port 4000, including WebSocket upgrades.
 
 ### Repeatable demo data
 
@@ -178,6 +178,43 @@ Use **Dashboard**, **Incidents** and **Services** as primary navigation. Place M
 Enforce the matrix on the server for every request. New demo registrations receive Viewer. Reject role fields at registration. Only Engineers and Admins are eligible owners. Automatic incidents start unassigned with a system actor. Check the empty assignment in the same conditional write when claiming. Prevent removing the last Admin or demoting an active owner to Viewer until their incidents are reassigned. Invalidate sessions on role changes.
 
 ## Service monitoring
+
+### Running the local monitor
+
+Use **Node 24**. In the ignored `server/.env`, set `NODE_ENV=development`, `DEMO_MODE=true`, `MONITOR_ENABLED=true` and `APP_ORIGIN=http://localhost:5173`. Restart after editing environment variables. Use a dedicated development database; the scheduler writes real samples. Run `npm run seed` once and `npm run dev` from the root. A local simulator starts healthy on each process start. Its selected mode is temporary; MongoDB samples, incidents, activity and the processing cursor survive restarts.
+
+| Setting | Meaning |
+| --- | --- |
+| `CHECK_INTERVAL_SECONDS` | Integer 1–3600; default 10. The cron tick selects a UTC interval slot; it does not probe every second at the default setting. |
+| `CHECK_TIMEOUT_MS` | Integer 50–30000, strictly below the interval in milliseconds; default 3000. Keep above 1100 ms to observe a slow success rather than a timeout. |
+| `VITE_SOCKET_ORIGIN` | Optional **public** HTTPS origin of a separate Socket.IO server. Leave unset for Vite and same-origin deployment. Never put secrets in client settings. |
+
+As Admin, visit **Services → Payment API**, select HTTP 503 and click **Simulate outage → Start simulation**. Watch the counter progress, then follow the linked incident. In a separate Viewer profile check that the same ID appears and that simulation controls are absent. Use **Restore service** and wait for two healthy samples. Recovery does not change workflow status. Claim the incident, investigate, diagnose, monitor and resolve it manually. A renewed failure revokes recovery until two more healthy samples arrive. Only automatic reports from these demo targets have `simulated: true`.
+
+**Persistence and safety.** A single in-flight batch bounds concurrency to three probes. After MongoDB indexes are ready, replay samples newer than each service checkpoint in slot order before probing. Process the incident before advancing the checkpoint, using the unique sample slot, active incident key and event slot to make replays safe. An interrupted or late probe is not counted as a service failure. Shutdown stops new work, aborts probes, closes sockets and waits for outstanding writes before disconnecting MongoDB. Probe keys map only to a separate HTTP listener on numeric loopback and its own ephemeral port, inside the same process. No destination comes from the browser, no DNS lookup is used, and redirects are failures. The simulator cannot reach a real production dependency.
+
+**API** (relative to `/api/v1`):
+
+- `GET /services/:id/health` — authenticated; returns `data` with current health, enabled/stale flags, simulation mode, interval, streaks, active automatic incident and recovery state, last check time, 24-hour sample count, sampled availability (%) and mean successful latency (ms), and up to 30 newest checks. Empty metrics are null. No fabricated rows for missing intervals. Samples expire via MongoDB TTL after seven days.
+- `POST /demo/services/:id/simulation` — local demo only, Admin, exact origin, CSRF and rate limit. JSON: `{"mode":"error"}`; choices: `healthy`, `slow` (~1100 ms), `error` (503), `timeout`. No URL, host, port, path or other fields accepted. A mode change affects the next check, not a check already underway.
+- `POST /realtime/ticket` — for split hosting only. Authenticated same-origin request with CSRF and empty JSON object. Returns a single-use opaque socket ticket, valid for 15 seconds and never sent in a URL.
+
+### Live transport and deployment boundary
+
+The HTTP server also serves Socket.IO at `/socket.io` using WebSocket transport. The handshake requires the exact application Origin and either the session cookie or a one-use ticket tied to the same verified session. The server rechecks session versions and disconnects clients on logout, role changes or expiry. All authenticated roles have read access in this single team. There are no client-supplied subscriptions or mutation events.
+
+| Server event | Payload | REST reconciliation |
+| --- | --- | --- |
+| `incident.changed` | `{id, version}` | Refresh incident detail, queue, dashboard and service statistics after a committed creation, assignment, transition, recovery or relapse. |
+| `service.checked` | `{id, slot, health}` | Refresh the service's history and update service views on health changes. The slot is ISO UTC. |
+| `service.changed` | `{id}` | Refresh service metadata, simulator state and dashboard after service creation or simulation changes. |
+| `directory.changed` | No payload | Refresh team and owner options after role changes. |
+
+The client coalesces notifications, ignores stale versions/slots and reloads active queries after reconnect. While disconnected it polls every 30 seconds. Events are hints, not a durable event stream; MongoDB and authenticated REST responses are authoritative.
+
+**Vercel + Render + Atlas (deployment guidance, not a hosted service).** Build the Vite client with the public `VITE_SOCKET_ORIGIN` set to the Render HTTPS origin. Route `/api/:path*` through a same-origin Vercel rewrite to the Render API **before** the SPA fallback to `/index.html`. Preserve Origin, Cookie, Set-Cookie and CSRF headers and never cache authenticated responses. WebSockets connect directly to Render, not through the Vercel rewrite. On Render use the compiled server, host-provided PORT, Atlas URI, private JWT secret and exact Vercel HTTPS APP_ORIGIN. Use a dedicated production database, `NODE_ENV=production`, `DEMO_MODE=false`, `MONITOR_ENABLED=false` and provision authorized users separately. The local simulator and target registry are not production monitoring. Use a single instance: sockets, tickets, rate limits and job coordination are process-local. Free-tier sleep, restarts, host failure and network interruptions stop checks and disconnect sockets. Gaps are not backfilled as successes or failures; **this does not provide continuous uptime monitoring**.
+
+Chrome evidence using isolated demo data: [outage](docs/screenshots/outage.png), [recovery awaiting review](docs/screenshots/recovered.png), [mobile Viewer](docs/screenshots/mobile-outage.png), [resolved timeline](docs/screenshots/simulated-resolution.png). Browser tests use 1-second slots and a 700 ms timeout to exercise outages quickly; local defaults are 10 seconds and 3000 ms.
 
 ### Probe and failure policy
 
@@ -378,7 +415,7 @@ Run these root scripts after implementing the workspaces. Use a disposable, sepa
 npm run lint
 npm run typecheck
 npm test
-npm run docs:validate
+npm run docs:validate  # planned for the OpenAPI phase
 npm run build
 npx playwright install chromium
 npm run test:e2e
@@ -414,7 +451,9 @@ npm run test:e2e
 
 Use fake timers and injected probe responses for deterministic tests. Playwright should launch the app against the isolated test database using dedicated fixtures. Keep local demo seeding separate from test setup.
 
-**Results pending.** Record the tested commit, commands, actual pass/fail counts, any skipped cases and known defects here. For each fixed bug, capture the reproduction, cause, change and regression check.
+**Phase 4 verification (20 December 2026).** On Windows with Node 24, `npm run format`, `npm run lint`, `npm run typecheck` and `npm run build` completed successfully. `npm test` passed 76 server and 9 React tests. Playwright ran five Chrome scenarios against the built client, the Express API and disposable MongoDB, all passing. No tests failed or were skipped in the final run. `npm audit` reported zero known vulnerabilities at verification time. These results do not verify a hosted deployment.
+
+**Regression evidence.** A first Chrome run flagged a check-history region that keyboard users could not scroll. The region is now named and focusable, with a compact list on narrow screens. Desktop and mobile monitoring accessibility checks passed on rerun. Sharing one browser-test server also exhausted the normal request budget across scenarios; each scenario now owns a fresh app and database instead of relaxing the application's rate limits.
 
 ## DevOps and operations
 

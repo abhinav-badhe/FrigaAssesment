@@ -53,6 +53,7 @@ export function authRoutes(config: Config) {
       { _id: res.locals.user.id, sessionVersion: res.locals.sessionVersion },
       { $inc: { sessionVersion: 1 } },
     );
+    res.locals.live.revoke(res.locals.user.id);
     clearSession(res, config);
     res.status(204).end();
   });

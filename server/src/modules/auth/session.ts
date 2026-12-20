@@ -5,13 +5,14 @@ import type { Config } from '../../config/env.ts';
 import { AppError } from '../../middleware/http.ts';
 import { User, type Role } from '../users/user.model.ts';
 
-const cookieName = 'incidentflow_session';
+export const cookieName = 'incidentflow_session';
 const issuer = 'incidentflow-api';
 const audience = 'incidentflow-web';
 const invalidSession = () => new AppError(401, 'UNAUTHENTICATED', 'Please sign in again.');
 type Identity = { id: string; role: Role; name: string; email: string };
 declare module 'express-serve-static-core' {
   interface Locals {
+    socketSession: Awaited<ReturnType<typeof authenticate>>;
     user: Identity;
     csrfToken: string;
     sessionVersion: number;
@@ -52,24 +53,33 @@ export async function issueSession(res: Response, config: Config, user: Identity
 export function clearSession(res: Response, config: Config) {
   res.clearCookie(cookieName, cookieOptions(config));
 }
+export async function authenticate(config: Config, token: unknown) {
+  if (typeof token !== 'string') throw invalidSession();
+  const verified = await jwtVerify(token, Buffer.from(config.JWT_SECRET, 'hex'), {
+    issuer,
+    audience,
+    algorithms: ['HS256'],
+    requiredClaims: ['exp', 'jti', 'sub', 'iat'],
+  }).catch(() => {
+    throw invalidSession();
+  });
+  const { sub, jti, version, exp } = verified.payload;
+  if (!exp || !sub || !/^[a-f\d]{24}$/.test(sub) || !jti || typeof version !== 'number')
+    throw invalidSession();
+  const user = await User.findOne({ _id: sub, sessionVersion: version });
+  if (!user) throw invalidSession();
+  return {
+    identity: { id: sub, name: user.name, email: user.emailNormalized, role: user.role },
+    version,
+    jti,
+    expires: exp * 1000,
+  };
+}
 export function requireAuth(config: Config): RequestHandler {
   return async (req, res, next) => {
-    const token: unknown = req.cookies?.[cookieName];
-    if (typeof token !== 'string') throw invalidSession();
-    const verified = await jwtVerify(token, Buffer.from(config.JWT_SECRET, 'hex'), {
-      issuer,
-      audience,
-      algorithms: ['HS256'],
-      requiredClaims: ['exp', 'jti', 'sub', 'iat'],
-    }).catch(() => {
-      throw invalidSession();
-    });
-    const { sub, jti, version } = verified.payload;
-    if (!sub || !/^[a-f\d]{24}$/.test(sub) || !jti || typeof version !== 'number')
-      throw invalidSession();
-    const user = await User.findOne({ _id: sub, sessionVersion: version });
-    if (!user) throw invalidSession();
-    res.locals.user = { id: sub, name: user.name, email: user.emailNormalized, role: user.role };
+    res.locals.socketSession = await authenticate(config, req.cookies?.[cookieName]);
+    const { identity, version, jti } = res.locals.socketSession;
+    res.locals.user = identity;
     res.locals.sessionVersion = version;
     res.locals.csrfToken = csrf(config, jti);
     next();

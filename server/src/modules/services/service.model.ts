@@ -16,6 +16,11 @@ const schema = new Schema(
     probeKey: { type: String, enum: probeKeys, immutable: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', required: true, immutable: true },
     lastProcessedSlot: Date,
+    lastCheckedAt: Date,
+    checkIntervalMs: Number,
+    failures: { type: Number, min: 0, default: 0 },
+    successes: { type: Number, min: 0, default: 0 },
+    failureStartedAt: Date,
     health: {
       type: String,
       enum: ['UNKNOWN', 'HEALTHY', 'DEGRADED', 'FAILED', 'DOWN', 'UNMONITORED'],

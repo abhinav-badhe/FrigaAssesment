@@ -87,6 +87,10 @@ export function Pager({ meta, go }: { meta: Page<unknown>['meta']; go: (page: nu
   );
 }
 const icons: Record<string, typeof Flame> = {
+  HEALTHY: CircleCheck,
+  DOWN: AlertCircle,
+  FAILED: TriangleAlert,
+  DEGRADED: Clock3,
   CRITICAL: Flame,
   HIGH: ArrowUp,
   MEDIUM: Minus,
@@ -103,8 +107,8 @@ export function Badge({ value }: { value: string }) {
     <span
       className={cn(
         'inline-flex items-center gap-1 whitespace-nowrap rounded-md bg-muted-foreground/10 px-2 py-1 text-xs font-semibold',
-        value === 'CRITICAL' && 'bg-destructive/10 text-danger',
-        ['HIGH', 'IDENTIFIED'].includes(value) && 'bg-warning/15 text-caution',
+        ['CRITICAL', 'DOWN', 'FAILED'].includes(value) && 'bg-destructive/10 text-danger',
+        ['HIGH', 'IDENTIFIED', 'DEGRADED'].includes(value) && 'bg-warning/15 text-caution',
         ['INVESTIGATING', 'MONITORING', 'MEDIUM'].includes(value) && 'bg-primary/10 text-link',
         ['RESOLVED', 'HEALTHY'].includes(value) && 'bg-success/10 text-good',
       )}

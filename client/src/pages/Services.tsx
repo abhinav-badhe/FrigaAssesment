@@ -1,3 +1,4 @@
+import { MonitorPanel } from '../components/MonitorPanel';
 import { useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router';
 import { Plus, ChevronRight, ArrowRight } from 'lucide-react';
@@ -159,10 +160,7 @@ export function ServiceDetails() {
               <Badge value={s.health} />
             </div>
             {s.description && <p className="mt-2 whitespace-pre-wrap">{s.description}</p>}
-            <p className="mt-2 text-xs text-muted-foreground">
-              Registered {dateTime(s.createdAt)}
-              {s.health === 'UNKNOWN' ? ' · No monitoring results yet' : ''}
-            </p>
+            <p className="mt-2 text-xs text-muted-foreground">Registered {dateTime(s.createdAt)}</p>
             <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-border pt-4 sm:grid-cols-4">
               {Object.entries({
                 'Total incidents': s.stats.total,
@@ -182,6 +180,7 @@ export function ServiceDetails() {
               ))}
             </dl>
           </Card>
+          {s.health !== 'UNMONITORED' && <MonitorPanel key={id} id={id} />}
           <Card>
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <h2>Recent incidents</h2>

@@ -26,8 +26,8 @@ const schema = z
       .refine((v) => new URL(v).origin === v, 'Use an exact origin without a trailing slash'),
     DEMO_MODE: booleanFlag,
     MONITOR_ENABLED: booleanFlag,
-    CHECK_INTERVAL_SECONDS: z.coerce.number().int().positive().default(10),
-    CHECK_TIMEOUT_MS: z.coerce.number().int().positive().default(3000),
+    CHECK_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(3600).default(10),
+    CHECK_TIMEOUT_MS: z.coerce.number().int().min(50).max(30000).default(3000),
     MONGODB_URI: mongoUri,
     TEST_MONGODB_URI: mongoUri,
     MONGODB_DNS_SERVER: z.union([z.ipv4(), z.ipv6(), z.literal('')]).default(''),
@@ -39,6 +39,11 @@ const schema = z
       ctx.addIssue({ code: 'custom', path: [key], message: 'Unsafe configuration' });
     }
     if (env.CHECK_TIMEOUT_MS >= env.CHECK_INTERVAL_SECONDS * 1000) invalid('CHECK_TIMEOUT_MS');
+    if (
+      env.MONITOR_ENABLED &&
+      !['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.APP_ORIGIN).hostname)
+    )
+      invalid('APP_ORIGIN');
     if (env.MONITOR_ENABLED && !env.DEMO_MODE) invalid('MONITOR_ENABLED');
     if (env.NODE_ENV === 'production') {
       if (env.DEMO_MODE) invalid('DEMO_MODE');

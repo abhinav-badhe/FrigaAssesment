@@ -27,6 +27,7 @@ export type IncidentRow = Omit<IncidentReport, 'description'> & {
   id: string;
   code: string;
   source: Source;
+  simulated?: boolean;
   status: Status;
   reporterId: string | null;
   assigneeId: string | null;

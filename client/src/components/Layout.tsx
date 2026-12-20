@@ -1,3 +1,4 @@
+import { ConnectionStatus, LiveProvider } from '../providers/LiveProvider';
 import { useState, useEffect, type ReactNode } from 'react';
 import { Link, NavLink, Outlet, useLocation } from 'react-router';
 import { Dialog, DropdownMenu as Menu } from 'radix-ui';
@@ -114,6 +115,7 @@ function Sidebar({
         })}
       </nav>
       <div className="mt-auto space-y-1 p-3 text-muted-foreground">
+        <ConnectionStatus compact={compact} />
         {toggle && (
           <Tip label={compact ? 'Expand sidebar' : 'Collapse sidebar'}>
             <Button
@@ -198,7 +200,7 @@ export function Layout() {
     window.scrollTo(0, 0);
   }, [location.pathname]);
   return (
-    <>
+    <LiveProvider>
       <a
         href="#main"
         className="sr-only focus:not-sr-only focus:fixed focus:z-50 focus:bg-surface focus:p-3"
@@ -234,7 +236,7 @@ export function Layout() {
           <Outlet />
         </main>
       </div>
-    </>
+    </LiveProvider>
   );
 }
 export function Page({
@@ -276,7 +278,12 @@ export function Page({
               {title}
             </h1>
           </div>
-          {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+          <div className="flex shrink-0 items-center gap-1 sm:gap-2">
+            <div className="lg:hidden">
+              <ConnectionStatus compact />
+            </div>
+            {actions}
+          </div>
         </div>
       </header>
       <div className="mx-auto max-w-[1600px] space-y-4 p-3 sm:p-6">{children}</div>

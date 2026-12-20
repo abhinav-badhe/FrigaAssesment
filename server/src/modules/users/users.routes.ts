@@ -43,7 +43,10 @@ export function userRoutes(config: Config) {
       if (typeof id !== 'string' || !/^[a-f\d]{24}$/i.test(id))
         throw new AppError(400, 'INVALID_ID', 'Invalid user ID.');
       const { role } = roleBody.parse(req.body);
-      res.json({ data: await changeRole(res.locals.user.id, res.locals.sessionVersion, id, role) });
+      const data = await changeRole(res.locals.user.id, res.locals.sessionVersion, id, role);
+      res.locals.live.revoke(data.id);
+      res.locals.live.directoryChanged();
+      res.json({ data });
     },
   );
   return router;

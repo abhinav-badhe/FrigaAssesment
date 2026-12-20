@@ -29,12 +29,14 @@ export function useIncident(id: string) {
 }
 export function useServices(params: Pagination = {}) {
   return useQuery({
+    refetchInterval: 60000,
     queryKey: ['services', 'list', params],
     queryFn: ({ signal }) => getServices(params, signal),
   });
 }
 export function useService(id: string) {
   return useQuery({
+    refetchInterval: 60000,
     queryKey: ['services', id],
     queryFn: ({ signal }) => getService(id, signal),
     enabled: !!id,

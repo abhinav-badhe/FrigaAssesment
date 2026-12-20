@@ -1,3 +1,7 @@
+import { LiveUpdates } from '../server/src/realtime/live.ts';
+import { Monitor } from '../server/src/modules/monitoring/engine.ts';
+let live: LiveUpdates;
+let monitor: Monitor;
 import { randomBytes, randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { once } from 'node:events';
@@ -14,7 +18,10 @@ import { populateIncidents } from '../server/src/scripts/incident-fixtures.ts';
 
 let mongo: MongoMemoryServer, server: Server, origin: string;
 const accounts = new Map<string, string>();
-test.beforeAll(async () => {
+// Each workflow has independent rate-limit counters, fixtures and socket sessions.
+test.beforeEach(async () => {
+  live = new LiveUpdates();
+  accounts.clear();
   test.setTimeout(600000);
   process.env.NODE_ENV = 'test';
   mongo = await MongoMemoryServer.create();
@@ -31,15 +38,21 @@ test.beforeAll(async () => {
     NODE_ENV: 'test',
     APP_ORIGIN: origin,
     DEMO_MODE: 'true',
+    MONITOR_ENABLED: 'true',
+    CHECK_INTERVAL_SECONDS: '1',
+    CHECK_TIMEOUT_MS: '700',
     JWT_SECRET: randomBytes(32).toString('hex'),
   });
   const dist = resolve('client/dist');
   site.use(express.static(dist));
   site.get(/^(?!\/api\/).*/, (_req, res) => res.sendFile(resolve(dist, 'index.html')));
-  site.use(createApp(config));
+  monitor = new Monitor(config, live);
+  site.use(createApp(config, live, monitor));
+  live.attach(server, config);
 });
-test.afterAll(async () => {
-  server?.close();
+test.afterEach(async () => {
+  await monitor?.stop();
+  await live.close();
   await disconnectDatabase();
   await mongo?.stop();
 });
@@ -305,4 +318,96 @@ test('server pagination, column selection, literal search and persistent filters
   await expect(p.getByRole('columnheader', { name: 'Service' })).toHaveCount(0);
   await button(p, 'Clear filters').click();
   await expect(p).toHaveURL(origin + '/incidents');
+});
+test('live outage, two browser sessions, recovery review and reconnect reconciliation', async ({
+  page: p,
+  browser,
+}) => {
+  await monitor.start();
+  const second = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    colorScheme: 'dark',
+  });
+  try {
+    const viewer = await second.newPage();
+    await Promise.all([signIn(p), signIn(viewer, 'viewer')]);
+    await expect(p.getByRole('status').filter({ hasText: 'Live' }).first()).toBeVisible();
+    await link(p, 'Services').click();
+    await p.getByText('Payment API', { exact: true }).click();
+    await button(p, 'Simulate outage').waitFor();
+    await viewer.goto(p.url());
+    await expect(viewer.getByRole('region', { name: 'Check history' })).toBeVisible();
+    await expect(button(viewer, 'Simulate outage')).toHaveCount(0);
+    const board = await second.newPage();
+    await board.goto(origin);
+    const critical = board.locator('a[href="/incidents?active=true&severity=CRITICAL"]');
+    await expect(critical).toContainText('0');
+    await button(p, 'Simulate outage').click();
+    await button(p, 'Start simulation').click();
+    const code = p
+      .locator('section')
+      .filter({ has: p.getByRole('heading', { name: 'Monitoring', exact: true }) })
+      .locator('a');
+    await expect(code).toHaveCount(1, { timeout: 12000 });
+    const id = await code.innerText();
+    await expect(critical).toContainText('1');
+    await expect(board.getByText('Simulated outage: Payment API', { exact: true })).toBeVisible();
+    await expect(viewer.getByRole('link', { name: id, exact: true })).toBeVisible();
+    await expect(viewer.getByText('Down', { exact: true }).first()).toBeVisible();
+    await expect(p.getByText(/([4-9]|\d\d+) consecutive failures/)).toBeVisible();
+    await shot(p, 'outage');
+    await shot(viewer, 'mobile-outage');
+    await audit(p, 'outage');
+    await audit(viewer, 'mobile outage');
+    await expect(code).toHaveText(id);
+    await code.click();
+    await viewer.getByRole('link', { name: id, exact: true }).click();
+    await viewer.getByText('Reported incident').waitFor();
+    await button(p, 'Claim incident').click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Claim incident' }).click();
+    await button(p, 'Start investigation').waitFor();
+    await expect(viewer.getByText('Assigned incident')).toBeVisible();
+    await button(p, 'Start investigation').click();
+    await p.getByRole('dialog').getByRole('button', { name: 'Start investigation' }).click();
+    await expect(viewer.getByText('Started investigation')).toBeVisible();
+    await expect(viewer.getByRole('button', { name: 'Record diagnosis' })).toHaveCount(0);
+    await second.setOffline(true);
+    await expect(viewer.getByText('Reconnecting', { exact: true }).first()).toBeAttached({
+      timeout: 12000,
+    });
+    await link(p, 'Payment API').click();
+    await button(p, 'Restore service').click();
+    await expect(p.getByText(/Recovery confirmed/)).toBeVisible({ timeout: 10000 });
+    await expect(p.getByText('Simulator restored')).toHaveCount(0);
+    await p.locator('[data-sonner-toast]').last().waitFor({ state: 'hidden' });
+    await shot(p, 'recovered');
+    await second.setOffline(false);
+    await expect(viewer.getByText('Confirmed recovery')).toHaveCount(1, { timeout: 20000 });
+    await expect(viewer.getByText('Reported incident')).toHaveCount(1);
+    await expect(viewer.getByText('Investigating', { exact: true }).first()).toBeVisible();
+    await shot(viewer, 'mobile-recovery');
+    await widths(p);
+    await code.click();
+    for (const [name, note] of [
+      ['Record diagnosis', 'Simulator returned HTTP 503'],
+      ['Start monitoring', 'Restored local demo handler'],
+      ['Resolve incident', 'Verified recovery on two consecutive checks'],
+    ] as const) {
+      await button(p, name).click();
+      const dialog = p.getByRole('dialog');
+      if (name === 'Resolve incident')
+        await dialog.locator('[name=rootCause]').fill('Controlled outage');
+      await dialog.locator('[name=note]').fill(note);
+      await dialog.getByRole('button', { name }).click();
+      await expect(dialog).not.toBeVisible();
+    }
+    await expect(viewer.getByText('Resolved incident')).toHaveCount(1);
+    await expect(critical).toContainText('0');
+    await expect(viewer.getByText('Confirmed recovery')).toHaveCount(1);
+    await expect(p.getByText('Incident resolved', { exact: true })).toHaveCount(0);
+    await shot(p, 'simulated-resolution');
+  } finally {
+    await second.close();
+    await monitor.stop();
+  }
 });

@@ -32,6 +32,7 @@ incidentRoutes.post('/', ...writers, async (req, res) => {
     res.locals.user.id,
     key,
   );
+  if (created) res.locals.live.incident(doc);
   res.status(created ? 201 : 200).json({ data: detail(doc) });
 });
 incidentRoutes.patch('/:id/assignment', ...writers, async (req, res) => {
@@ -44,6 +45,7 @@ incidentRoutes.patch('/:id/assignment', ...writers, async (req, res) => {
     assigneeId,
     expectedVersion,
   );
+  res.locals.live.incident(result);
   res.json({ data: detail(result) });
 });
 incidentRoutes.post('/:id/transitions', ...writers, async (req, res) => {
@@ -52,5 +54,6 @@ incidentRoutes.post('/:id/transitions', ...writers, async (req, res) => {
     res.locals.user,
     parse(transitionSchema, req.body),
   );
+  res.locals.live.incident(result);
   res.json({ data: detail(result) });
 });

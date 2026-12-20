@@ -45,6 +45,7 @@ const schema = new Schema(
     assigneeId: owner,
     source: { type: String, enum: ['MANUAL', 'AUTOMATIC'], required: true, immutable: true },
     activeProbeKey: { type: String, enum: probeKeys },
+    simulated: { type: Boolean, default: false, immutable: true },
     firstFailureAt: Date,
     recoveryConfirmedAt: Date,
     recoverySlot: Date,

@@ -39,6 +39,7 @@ function summary(doc: RecordDoc, now: Date) {
     createdAt,
     updatedAt,
     dueAt,
+    simulated: doc.simulated ?? false,
     resolvedAt: doc.resolvedAt ?? null,
     ...timing(doc, now),
   };
@@ -122,7 +123,7 @@ export async function listIncidents(query: Queue) {
   const [records, total] = await Promise.all([
     Incident.find(filter)
       .select(
-        'code title serviceId reporterId assigneeId severity status source version createdAt updatedAt dueAt resolvedAt',
+        'code title serviceId reporterId assigneeId severity status source simulated version createdAt updatedAt dueAt resolvedAt',
       )
       .sort({ [sort]: direction, _id: direction })
       .skip((page - 1) * limit)

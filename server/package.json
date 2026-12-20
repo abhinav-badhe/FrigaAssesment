@@ -12,22 +12,25 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "express": "^5.3",
-    "mongoose": "^9.13",
     "argon2": "^0.45.3",
-    "jose": "^6",
-    "helmet": "^9",
-    "express-rate-limit": "^8",
-    "pino": "^10",
+    "cookie": "^1.1.1",
     "cookie-parser": "^1.4.7",
+    "express": "^5.3",
+    "express-rate-limit": "^8",
+    "helmet": "^9",
+    "jose": "^6",
+    "mongoose": "^9.13",
+    "node-cron": "^4.6.0",
+    "pino": "^10",
+    "socket.io": "^4.8.4",
     "zod": "^4"
   },
   "devDependencies": {
-    "@types/express": "^5",
     "@types/cookie-parser": "^1",
+    "@types/express": "^5",
     "@types/supertest": "^7",
-    "vitest": "^5",
+    "mongodb-memory-server-core": "^12.1",
     "supertest": "^7",
-    "mongodb-memory-server-core": "^12.1"
+    "vitest": "^5"
   }
 }
