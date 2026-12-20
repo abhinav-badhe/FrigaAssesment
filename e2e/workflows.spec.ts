@@ -272,7 +272,15 @@ test('full incident lifecycle with concurrent edit, recovery of the draft and an
 test('registration, viewer restrictions, logout, role changes and service creation', async ({
   page: p,
 }) => {
-  await p.goto(origin + '/register');
+  await p.route('**/api/v1/config', (route) => route.fulfill({ status: 503, json: {} }), {
+    times: 1,
+  });
+  await p.goto(origin + '/login');
+  await expect(p.getByRole('alert')).toContainText('Account settings could not be loaded');
+  await expect(button(p, 'Sign in')).toBeEnabled();
+  await expect(link(p, 'Create account')).toHaveCount(0);
+  await button(p, 'Retry account settings').click();
+  await link(p, 'Create account').click();
   await p.locator('[name=name]').waitFor();
   await widths(p);
   await audit(p, 'register');

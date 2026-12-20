@@ -177,7 +177,7 @@ it('fails closed for unsafe assessment, transport or origin settings', () => {
     { APP_ORIGIN: 'http://example.org' },
     { APP_ORIGIN: 'invalid' },
     { DEMO_MODE: 'true' },
-    { REGISTRATION_ENABLED: 'true' },
+    { REGISTRATION_ENABLED: 'yes' },
     { MONITOR_ENABLED: 'false' },
     { CHECK_INTERVAL_SECONDS: '2' },
     { MONGODB_URI: 'mongodb+srv://cluster.example.org/production' },
@@ -248,6 +248,33 @@ it('keeps production cookies secure, refuses cross-origin writes and isolates as
     }
     const service = await Service.findOne({ probeKey: 'payment' }).orFail();
     const path = base + '/demo/services/' + service.id + '/simulation';
+    const openSettings = readConfig({ ...hosted, REGISTRATION_ENABLED: 'true' });
+    const publicDemo = request(createApp(openSettings, live, assessment));
+    await publicDemo.get(base + '/config').expect(200, { data: { registrationEnabled: true } });
+    const credentials = {
+      email: 'hosted-viewer@example.org',
+      password: randomBytes(16).toString('hex'),
+    };
+    await publicDemo
+      .post(base + '/auth/register')
+      .set('Origin', hosted.APP_ORIGIN)
+      .send({ name: 'Assessment Viewer', ...credentials })
+      .expect(201);
+    const viewer = await publicDemo
+      .post(base + '/auth/login')
+      .set('Origin', hosted.APP_ORIGIN)
+      .send(credentials)
+      .expect(200);
+    expect(viewer.body.data.user.role).toBe('VIEWER');
+    const viewerHeaders = {
+      Origin: hosted.APP_ORIGIN,
+      Cookie: String(viewer.headers['set-cookie']?.[0]).split(';')[0]!,
+      'X-CSRF-Token': viewer.body.data.csrfToken,
+    };
+    const healthPath = base + '/services/' + service.id + '/health';
+    const health = await publicDemo.get(healthPath).set(viewerHeaders).expect(200);
+    expect(health.body.data.enabled).toBe(true);
+    await publicDemo.post(path).set(viewerHeaders).send({ mode: 'error' }).expect(403);
     await request(normal)
       .post(path)
       .set('Origin', hosted.APP_ORIGIN)
@@ -288,8 +315,10 @@ it('keeps production cookies secure, refuses cross-origin writes and isolates as
       .send({ mode: 'error' })
       .expect(403);
     expect(foreign.headers['access-control-allow-origin']).toBeUndefined();
-    await request(target).post(path).set(headers).send({ mode: 'error' }).expect(200);
+    await publicDemo.post(path).set(headers).send({ mode: 'error' }).expect(200);
     expect(assessment.probes.mode('payment')).toBe('error');
+    const outage = await publicDemo.get(healthPath).set(viewerHeaders).expect(200);
+    expect(outage.body.data.mode).toBe('error');
     await request(target).post(path).set(headers).send({ mode: 'healthy' }).expect(200);
     await request(target).get('/readyz').expect(200);
     await request(target).get('/api/unknown').expect(404);

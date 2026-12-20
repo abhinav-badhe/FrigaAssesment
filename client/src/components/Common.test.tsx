@@ -3,10 +3,15 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { Badge, Pager, Sla } from './Common';
 import { available } from './Workflow';
 import type { Incident } from '../api/incidents';
-import { eventName } from '../pages/Details';
+import { eventName, sourceLabel } from '../pages/Details';
 import { Modal } from './ui/primitives';
 
 afterEach(cleanup);
+it('keeps the incident source independent of simulation status', () => {
+  expect(sourceLabel({ source: 'MANUAL' })).toBe('Manual');
+  expect(sourceLabel({ source: 'MANUAL', simulated: true })).toBe('Manual · Simulation');
+  expect(sourceLabel({ source: 'AUTOMATIC', simulated: true })).toBe('Automatic · Simulation');
+});
 const doc: Incident = {
   id: 'record',
   title: 'Order failure',

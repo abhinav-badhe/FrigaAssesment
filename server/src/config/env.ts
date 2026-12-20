@@ -49,7 +49,6 @@ const schema = z
       URL.canParse(env.APP_ORIGIN) &&
       ['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.APP_ORIGIN).hostname);
     if (env.HOSTED_ASSESSMENT) {
-      if (env.REGISTRATION_ENABLED) invalid('REGISTRATION_ENABLED');
       if (
         env.NODE_ENV !== 'production' ||
         local ||

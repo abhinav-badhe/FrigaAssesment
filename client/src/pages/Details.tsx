@@ -7,7 +7,11 @@ import { Badge, Failure, Loading, Sla, useNow } from '../components/Common';
 import { Card } from '../components/ui/primitives';
 import { Workflow } from '../components/Workflow';
 import { human, dateTime, duration } from '../lib/format';
-import type { TimelineEvent } from '../api/incidents';
+import type { IncidentRow, TimelineEvent } from '../api/incidents';
+
+export function sourceLabel({ source, simulated }: Pick<IncidentRow, 'source' | 'simulated'>) {
+  return human(source) + (simulated ? ' · Simulation' : '');
+}
 
 export function eventName(event: TimelineEvent) {
   if (event.type === 'OPENED') return 'Reported incident';
@@ -72,7 +76,7 @@ export default function Details() {
                 ),
                 Assignee: person(doc.assigneeId),
                 Reporter: doc.reporterId ? person(doc.reporterId) : 'System',
-                Source: doc.simulated ? 'Automatic · Simulation' : human(doc.source),
+                Source: sourceLabel(doc),
                 ...(doc.firstFailureAt ? { 'First failure': dateTime(doc.firstFailureAt) } : {}),
                 ...(doc.source === 'AUTOMATIC'
                   ? {

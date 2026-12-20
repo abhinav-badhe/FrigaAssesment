@@ -17,8 +17,10 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
   const [created, setCreated] = useState(false);
   const config = useQuery({
     queryKey: ['config'],
-    queryFn: async () =>
-      (await api.get<{ data: { registrationEnabled: boolean } }>('/config')).data.data,
+    queryFn: async ({ signal }) => {
+      const response = await api.get('/config', { signal });
+      return z.object({ registrationEnabled: z.boolean() }).parse(response.data?.data);
+    },
   });
   const schema = z.object({
     name:
@@ -39,10 +41,14 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
     formState: { errors, isSubmitting },
   } = useForm({ resolver: zodResolver(schema) });
   if (session) return <Navigate to="/" replace />;
-  if (signup && config.data?.registrationEnabled === false) return <Navigate to="/login" replace />;
+  const registering = signup && !created;
+  const canRegister = !config.isError && config.data?.registrationEnabled === true;
+  if (registering && !config.isError && config.data?.registrationEnabled === false)
+    return <Navigate to="/login" replace />;
   async function submit(values: Credentials) {
     try {
-      if (signup && !created) {
+      if (registering) {
+        if (!canRegister) return;
         await api.post('/auth/register', values);
         setCreated(true);
       }
@@ -120,16 +126,23 @@ export function AuthPage({ signup = false }: { signup?: boolean }) {
             <Button
               variant="default"
               className="w-full"
-              disabled={isSubmitting || (signup && !config.data?.registrationEnabled)}
+              disabled={isSubmitting || (registering && !canRegister)}
             >
               {isSubmitting ? 'Please wait…' : signup && !created ? 'Create account' : 'Sign in'}
               <ArrowRight />
             </Button>
           </form>
-          {config.isError && (
-            <Button onClick={() => void config.refetch()}>Retry account settings</Button>
+          {config.isError && !created && (
+            <div className="mt-4 space-y-2 text-[13px]">
+              <p role="alert">
+                Account settings could not be loaded. Registration is temporarily unavailable.
+              </p>
+              <Button disabled={config.isFetching} onClick={() => void config.refetch()}>
+                Retry account settings
+              </Button>
+            </div>
           )}
-          {config.data?.registrationEnabled && !created && (
+          {(signup || canRegister) && !created && (
             <p className="mt-5 text-[13px] text-muted-foreground">
               {signup ? 'Already have an account? ' : 'New to IncidentFlow? '}
               <Link

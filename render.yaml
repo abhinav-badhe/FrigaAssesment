@@ -4,7 +4,7 @@ services:
     runtime: node
     plan: free
     autoDeploy: false
-    buildCommand: npm ci --include=dev --strict-peer-deps && npm run build -w server
+    buildCommand: npm ci --include=dev --strict-peer-deps && npm run build
     startCommand: npm start
     healthCheckPath: /readyz
     envVars:
