@@ -325,7 +325,7 @@ For a larger installation, move long event histories to a separate collection wi
 
 ## API contract
 
-Base path `/api/v1`. Send JSON. Require a signed-in user for all business routes and enforce the permissions table. Login and enabled demo registration are public. Include the CSRF token on authenticated writes.
+Base path `/api/v1`. Send JSON. Require a signed-in user for all business routes and enforce the permissions table. Login and enabled registration are public. Include the CSRF token on authenticated writes.
 
 [OpenAPI 3.0.3](server/openapi.yaml) covers the REST contract. Development only: `/docs/` and `/openapi.json`. Use the app origin, not the backend port, to satisfy Origin checks. The browser manages the HttpOnly cookie. In Swagger UI, log in on the same origin, obtain the CSRF token from `/auth/me` and supply the header before trying a mutation. Use **Authorize → csrf**, then supply a distinct Idempotency-Key per report. Reuse it only when retrying the same payload. Do not paste session cookies into Swagger.
 
@@ -333,7 +333,7 @@ Base path `/api/v1`. Send JSON. Require a signed-in user for all business routes
 | --- | --- | --- | --- |
 | GET | `/config` | 200 | Public registration capability |
 | POST | `/realtime/ticket` | 200 | Single-use socket credential for split hosting |
-| POST | `/auth/register` | 201 | Create a Viewer in demo mode |
+| POST | `/auth/register` | 201 | Create a Viewer when registration is enabled |
 | POST | `/auth/login` | 200 | Set the session cookie |
 | GET | `/auth/me` | 200 | Restore the current user |
 | POST | `/auth/logout` | 204 | Invalidate sessions and clear the cookie |
@@ -410,7 +410,7 @@ Use `400` for malformed input or missing fields, `401` for an absent or invalid 
 
 Proposed limits are 5–120 characters for titles, 10–2,000 for descriptions, 1–1,000 for required notes after trimming, 80 for search and 1–100 for page size. Document any implementation changes.
 
-**Deployment boundary** — Use fictional records in the shared demo. Bind the simulator locally. Reject `DEMO_MODE=true` in production and disable registration, demo handlers and simulation controls there. A separate [hosted assessment](docs/deployment.md#isolated-hosted-assessment) can explicitly enable the same fixed internal targets on an isolated database. It never enables public registration, production target checks or development documentation. Never expose the interactive API console or test credentials on a public deployment by default.
+**Deployment boundary** — Use fictional records in the shared demo. Bind the simulator locally. Production rejects `DEMO_MODE=true`. Normal hosting disables signup by default. [Optional public signup](docs/deployment.md#optional-public-signup) lets anyone join as a Viewer and read workspace data. A separate [hosted assessment](docs/deployment.md#isolated-hosted-assessment) can explicitly enable the same fixed internal targets on an isolated database. It never enables public registration, production target checks or development documentation. Never expose the interactive API console or test credentials on a public deployment by default.
 
 ## Testing
 

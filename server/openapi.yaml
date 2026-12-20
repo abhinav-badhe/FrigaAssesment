@@ -68,7 +68,7 @@ paths:
           $ref: "#/components/responses/Error503"
   /api/v1/auth/register:
     post:
-      summary: "Register a Viewer in the local demo only"
+      summary: "Register a Viewer when registration is enabled"
       operationId: "postauth_register"
       tags: ["auth"]
       security: []

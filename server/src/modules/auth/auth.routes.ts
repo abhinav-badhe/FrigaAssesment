@@ -7,7 +7,7 @@ import { loginSchema, registerSchema } from './auth.schema.ts';
 import { hashPassword, verifyPassword } from './password.ts';
 import { issueSession, clearSession, requireAuth, requireCsrf } from './session.ts';
 
-export function authRoutes(config: Config) {
+export function authRoutes(config: Config, registrationEnabled: boolean) {
   const router = Router();
   const limit = rateLimit({
     windowMs: 15 * 60000,
@@ -17,7 +17,7 @@ export function authRoutes(config: Config) {
     handler: (_req, _res, next) =>
       next(new AppError(429, 'RATE_LIMITED', 'Too many attempts. Try again later.')),
   });
-  if (config.DEMO_MODE) {
+  if (registrationEnabled) {
     router.post('/register', limit, validate(registerSchema), async (req, res) => {
       const { email, name, password } = registerSchema.parse(req.body);
       const user = await User.create({

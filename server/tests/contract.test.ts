@@ -177,6 +177,7 @@ it('fails closed for unsafe assessment, transport or origin settings', () => {
     { APP_ORIGIN: 'http://example.org' },
     { APP_ORIGIN: 'invalid' },
     { DEMO_MODE: 'true' },
+    { REGISTRATION_ENABLED: 'true' },
     { MONITOR_ENABLED: 'false' },
     { CHECK_INTERVAL_SECONDS: '2' },
     { MONGODB_URI: 'mongodb+srv://cluster.example.org/production' },
@@ -187,6 +188,34 @@ it('fails closed for unsafe assessment, transport or origin settings', () => {
     { HOSTED_ASSESSMENT: 'false' },
   ])
     expect(() => readConfig({ ...hosted, ...changes })).toThrow('Invalid environment');
+});
+it('allows opt-in production signup as a Viewer without enabling demo mode', async () => {
+  const client = request(
+    createApp(
+      readConfig({
+        ...hosted,
+        HOSTED_ASSESSMENT: 'false',
+        MONITOR_ENABLED: 'false',
+        REGISTRATION_ENABLED: 'true',
+      }),
+    ),
+  );
+  await client.get(base + '/config').expect(200, { data: { registrationEnabled: true } });
+  const credentials = { email: 'signup@example.org', password: randomBytes(16).toString('hex') };
+  const body = { name: 'New Viewer', ...credentials };
+  const signup = () => client.post(base + '/auth/register').set('Origin', hosted.APP_ORIGIN);
+  await signup().set('Origin', origin).send(body).expect(403);
+  await signup()
+    .send({ ...body, role: 'ADMIN' })
+    .expect(400);
+  const created = await signup().send(body).expect(201);
+  expect(created.body.data.role).toBe('VIEWER');
+  const login = await client
+    .post(base + '/auth/login')
+    .set('Origin', hosted.APP_ORIGIN)
+    .send(credentials)
+    .expect(200);
+  expect(login.body.data.user.role).toBe('VIEWER');
 });
 it('keeps production cookies secure, refuses cross-origin writes and isolates assessment simulation', async () => {
   // No connection to the example URI: every app in this suite shares the disposable mongod.

@@ -29,6 +29,7 @@ const schema = z
         'Use an exact origin without a trailing slash',
       ),
     DEMO_MODE: booleanFlag,
+    REGISTRATION_ENABLED: booleanFlag,
     HOSTED_ASSESSMENT: booleanFlag,
     MONITOR_ENABLED: booleanFlag,
     CHECK_INTERVAL_SECONDS: z.coerce.number().int().min(1).max(3600).default(10),
@@ -48,6 +49,7 @@ const schema = z
       URL.canParse(env.APP_ORIGIN) &&
       ['localhost', '127.0.0.1', '[::1]'].includes(new URL(env.APP_ORIGIN).hostname);
     if (env.HOSTED_ASSESSMENT) {
+      if (env.REGISTRATION_ENABLED) invalid('REGISTRATION_ENABLED');
       if (
         env.NODE_ENV !== 'production' ||
         local ||

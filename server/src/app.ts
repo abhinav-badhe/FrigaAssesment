@@ -72,7 +72,8 @@ export function createApp(
     }),
   );
   api.use(trustedOrigin(config), express.json({ limit: '16kb', strict: true }), cookieParser());
-  api.get('/config', (_req, res) => res.json({ data: { registrationEnabled: config.DEMO_MODE } }));
+  const registrationEnabled = config.DEMO_MODE || config.REGISTRATION_ENABLED;
+  api.get('/config', (_req, res) => res.json({ data: { registrationEnabled } }));
   api.use(
     ['/auth', '/users', '/incidents', '/services', '/dashboard', '/demo', '/realtime'],
     (_req, _res, next) => {
@@ -81,7 +82,7 @@ export function createApp(
       next();
     },
   );
-  api.use('/auth', authRoutes(config));
+  api.use('/auth', authRoutes(config, registrationEnabled));
   api.use('/users', userRoutes(config));
   api.use('/services', requireAuth(config), healthRoutes(monitor), serviceRoutes(monitor));
   if (monitor.enabled) api.use('/demo', requireAuth(config), demoRoutes(monitor));
