@@ -1,0 +1,33 @@
+{
+  "name": "incidentflow",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "client",
+    "server"
+  ],
+  "engines": {
+    "node": "24.x"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"npm run dev:server\" \"npm run dev:client\"",
+    "dev:client": "npm run dev -w client",
+    "dev:server": "npm run dev -w server",
+    "build": "npm run build --workspaces",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write \"client/**/*.{ts,tsx,css,html}\" \"server/**/*.ts\"",
+    "typecheck": "npm run typecheck --workspaces",
+    "test": "npm test -w server",
+    "seed": "npm run seed -w server",
+    "demo:reset-passwords": "npm run demo:reset-passwords -w server",
+    "start": "npm start -w server"
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "typescript": "5.9.3",
+    "eslint": "^10",
+    "typescript-eslint": "^8.76.0",
+    "prettier": "^3",
+    "concurrently": "^10"
+  }
+}

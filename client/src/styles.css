@@ -1,0 +1,261 @@
+@import 'tailwindcss';
+@theme {
+  --color-ink: #102942;
+  --color-accent: #116858;
+  --color-mint: #71e6c3;
+  --color-line: #d6e0e5;
+}
+:root {
+  font-family: Inter, 'Segoe UI', system-ui, sans-serif;
+  color: var(--color-ink);
+  background: #f6f9fa;
+}
+button,
+a,
+select {
+  cursor: pointer;
+}
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  font-weight: 600;
+  color: var(--color-accent);
+  padding: 0.65rem;
+  border-radius: 0.6rem;
+}
+:focus-visible {
+  outline: 3px solid #209982;
+  outline-offset: 3px;
+}
+a {
+  color: var(--color-accent);
+  font-weight: 650;
+}
+a:hover {
+  text-decoration: underline;
+}
+.center {
+  min-height: 100dvh;
+  display: grid;
+  place-content: center;
+  text-align: center;
+}
+.auth-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  min-height: 100dvh;
+  background: white;
+}
+.story {
+  background:
+    radial-gradient(ellipse at 70% 90%, #124e54, transparent 65%),
+    linear-gradient(145deg, #0b1c31, #102f45);
+  color: white;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: clamp(2rem, 5vw, 6rem);
+}
+.story::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(#81f5d933 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: linear-gradient(transparent 30%, black);
+  z-index: -1;
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  font-weight: 700;
+  font-size: 1.33rem;
+  letter-spacing: -0.045em;
+}
+.brand span {
+  background: var(--color-mint);
+  color: #0b3542;
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.7rem;
+}
+.pitch {
+  margin: auto 0 0;
+  padding-top: 4rem;
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.74rem;
+  font-weight: 700;
+  color: var(--color-accent);
+}
+.story .eyebrow,
+.trace,
+em {
+  color: var(--color-mint);
+}
+h1,
+h2 {
+  font-weight: 680;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+}
+h1 {
+  font-size: 2rem;
+  margin: 0.7rem 0;
+}
+.pitch h1 {
+  font-size: clamp(2.7rem, 4.45vw, 5.5rem);
+  margin: 1.1rem 0 1.4rem;
+}
+em {
+  font-style: normal;
+}
+.pitch p {
+  color: #c1d7df;
+  font-size: 1.1rem;
+  max-width: 25rem;
+  line-height: 1.65;
+}
+.trace {
+  width: calc(100% + 12rem);
+  margin: 3rem -6rem auto;
+}
+.auth-panel {
+  display: grid;
+  place-items: center;
+  padding: 2rem;
+}
+form {
+  width: min(100%, 25rem);
+  min-width: 0;
+}
+h2 {
+  font-size: 2rem;
+}
+p,
+.switch {
+  color: #526579;
+  line-height: 1.6;
+}
+form > p,
+.card > p {
+  margin: 0.65rem 0 2rem;
+}
+label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.9rem;
+  margin-top: 1.25rem;
+}
+input,
+select {
+  border: 1px solid #c9d6dd;
+  border-radius: 0.6rem;
+  background: white;
+  padding: 0.8rem 1rem;
+  font-weight: 400;
+  font-size: 1rem;
+}
+input {
+  display: block;
+  margin-top: 0.5rem;
+  width: 100%;
+}
+.password {
+  position: relative;
+}
+.password input {
+  padding-right: 3rem;
+}
+.icon {
+  position: absolute;
+  right: 0.25rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: #536777;
+}
+.primary {
+  background: var(--color-accent);
+  color: white;
+  width: 100%;
+  margin-top: 1.6rem;
+  padding: 0.9rem;
+}
+.primary:hover {
+  background: #084c40;
+}
+.switch {
+  text-align: center;
+  margin-top: 1.5rem;
+  font-size: 0.92rem;
+}
+small,
+.error {
+  display: block;
+  color: #b42338;
+  font-weight: 500;
+}
+small:not(:empty),
+.error {
+  margin-top: 0.5rem;
+}
+.workspace {
+  max-width: 54rem;
+  margin: auto;
+  padding: 1.5rem;
+}
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+.card {
+  margin-top: 2rem;
+  padding: clamp(1.2rem, 4vw, 2.5rem);
+  border: 1px solid var(--color-line);
+  border-radius: 1rem;
+  background: white;
+  overflow-wrap: anywhere;
+}
+.card h2 {
+  font-size: 1.5rem;
+}
+.card p:last-child {
+  margin-bottom: 0;
+}
+.card .row {
+  border-top: 1px solid var(--color-line);
+  padding: 1rem 0;
+}
+@media (max-width: 800px) {
+  .auth-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .pitch,
+  .trace {
+    display: none;
+  }
+  .story {
+    padding: 1.4rem;
+  }
+  .auth-panel {
+    padding: 2.5rem 1.4rem;
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
