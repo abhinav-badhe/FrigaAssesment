@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { Button } from '../components/ui/primitives';
+import { toast } from 'sonner';
 import { useQuery } from '@tanstack/react-query';
 import { api, queryClient, restoreSession, type Session, type Credentials } from '../api/http';
 
@@ -34,8 +36,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (
           error.response?.status === 401 &&
           !['/auth/login', '/auth/me'].includes(error.config?.url)
-        )
+        ) {
           clear();
+          toast.error('Session ended. Sign in again.');
+        }
         return Promise.reject(error);
       },
     );
@@ -47,6 +51,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function signIn({ email, password }: Credentials) {
     const result = await api.post<{ data: Session }>('/auth/login', { email, password });
     await queryClient.cancelQueries({ queryKey: key });
+    queryClient.removeQueries({ predicate: (q) => q.queryKey[0] !== key[0] });
     queryClient.setQueryData(key, result.data.data);
   }
   async function signOut() {
@@ -55,19 +60,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
   if (auth.isPending)
     return (
-      <main className="center" role="status">
+      <main
+        className="grid min-h-dvh place-content-center gap-3 p-5 text-muted-foreground"
+        role="status"
+      >
         Checking session…
       </main>
     );
-  if (auth.isError)
+  if (auth.isError && auth.data === undefined)
     return (
-      <main className="center">
+      <main className="grid min-h-dvh place-content-center gap-3 p-5 text-muted-foreground">
         <p role="alert">Unable to verify your session. Check the API and database connection.</p>
-        <button onClick={() => void auth.refetch()}>Retry</button>
+        <Button onClick={() => void auth.refetch()}>Retry</Button>
       </main>
     );
   return (
-    <AuthContext.Provider value={{ session: auth.data, signIn, signOut }}>
+    <AuthContext.Provider value={{ session: auth.data ?? null, signIn, signOut }}>
       {children}
     </AuthContext.Provider>
   );

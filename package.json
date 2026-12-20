@@ -15,20 +15,27 @@
     "dev:server": "npm run dev -w server",
     "build": "npm run build --workspaces",
     "lint": "eslint . --max-warnings 0",
-    "format": "prettier --write \"client/**/*.{ts,tsx,css,html}\" \"server/**/*.ts\"",
-    "typecheck": "npm run typecheck --workspaces",
-    "test": "npm test -w server",
+    "format": "prettier --write \"client/**/*.{ts,tsx,css,html}\" \"server/**/*.ts\" \"e2e/**/*.ts\" playwright.config.ts",
+    "typecheck": "npm run typecheck --workspaces && tsc -p e2e/tsconfig.json",
+    "test": "npm test --workspaces",
+    "test:e2e": "npm run build -w client && playwright test",
     "seed": "npm run seed -w server",
     "seed:showcase": "npm run seed -w server -- --showcase",
     "demo:reset-passwords": "npm run demo:reset-passwords -w server",
     "start": "npm start -w server"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^24",
-    "typescript": "5.9.3",
+    "concurrently": "^10",
     "eslint": "^10",
-    "typescript-eslint": "^8.76.0",
+    "jsdom": "^31.3.0",
     "prettier": "^3",
-    "concurrently": "^10"
+    "typescript": "5.9.3",
+    "typescript-eslint": "^8.76.0",
+    "vitest": "^5.1.2"
   }
 }

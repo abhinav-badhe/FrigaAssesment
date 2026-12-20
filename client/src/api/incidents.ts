@@ -13,6 +13,7 @@ export type IncidentFilters = Pagination & {
   assigneeId?: string;
   source?: Source;
   overdue?: boolean;
+  active?: boolean;
   sort?: 'createdAt' | 'updatedAt' | 'dueAt' | 'code';
   order?: 'asc' | 'desc';
 };

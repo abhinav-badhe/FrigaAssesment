@@ -131,6 +131,8 @@ describe('isolated service and incident API', () => {
     expect(data.daily.reduce((n: number, row: { count: number }) => n + row.count, 0)).toBe(3);
     expect(data.recentActivity).toHaveLength(10);
     const result = await viewer.get('/incidents?overdue=true').expect(200);
+    expect((await viewer.get('/incidents?active=true')).body.meta.total).toBe(1);
+    expect((await viewer.get('/incidents?active=true&severity=CRITICAL')).body.meta.total).toBe(0);
     expect(result.body.meta.total).toBe(1);
     const id = result.body.data[0].serviceId;
     const orders = await viewer.get('/services/' + id).expect(200);

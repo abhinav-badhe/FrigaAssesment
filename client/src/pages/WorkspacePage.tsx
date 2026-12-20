@@ -1,89 +1,112 @@
 import { useState } from 'react';
-import { useMutation, useQuery } from '@tanstack/react-query';
-import { LogOut } from 'lucide-react';
-import { Brand } from '../components/Brand';
+import { Navigate, useSearchParams } from 'react-router';
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
 import { useAuth } from '../providers/AuthProvider';
-import { api, errorMessage, queryClient, type Role } from '../api/http';
+import { api, type Role } from '../api/http';
+import { getMembers, type Member } from '../hooks/useDirectory';
+import { Page } from '../components/Layout';
+import { Loading, Failure, Pager } from '../components/Common';
+import { Button, Card, Modal, Select } from '../components/ui/primitives';
+import { human } from '../lib/format';
 
-type Member = { id: string; name: string; role: Role };
-function Team() {
-  const [page, setPage] = useState(1);
+export function WorkspacePage() {
+  const { session } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const page = Number(params.get('page') || 1);
+  const client = useQueryClient();
+  const [edit, setEdit] = useState<{ member: Member; role: Role } | null>(null);
+  const admin = session?.user.role === 'ADMIN';
   const query = useQuery({
     queryKey: ['team', page],
-    queryFn: async () =>
-      (
-        await api.get<{ data: Member[]; meta: { total: number } }>('/users', {
-          params: { page, limit: 20 },
-        })
-      ).data,
+    enabled: admin,
+    queryFn: ({ signal }) => getMembers(page, 10, signal),
   });
   const update = useMutation({
-    mutationFn: ({ id, role }: Pick<Member, 'id' | 'role'>) =>
-      api.patch('/users/' + id + '/role', { role }),
+    mutationFn: ({ member, role }: NonNullable<typeof edit>) =>
+      api.patch('/users/' + member.id + '/role', { role }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['session'] });
-      await queryClient.invalidateQueries({ queryKey: ['team'] });
+      setEdit(null);
+      toast.success('Role updated');
+      await Promise.all(
+        ['members', 'team', 'session'].map((key) => client.invalidateQueries({ queryKey: [key] })),
+      );
     },
   });
+  if (!admin) return <Navigate to="/" replace />;
   return (
-    <section className="card">
-      <h2>Team access</h2>
-      <p>Changing a role signs that member out on all devices.</p>
-      {query.isPending && <p role="status">Loading team…</p>}
-      {query.isError && <button onClick={() => void query.refetch()}>Retry loading team</button>}
-      {update.isError && (
-        <p className="error" role="alert">
-          {errorMessage(update.error)}
-        </p>
+    <Page title="Team management">
+      {query.isPending ? (
+        <Loading />
+      ) : query.isError ? (
+        <Failure error={query.error} retry={query.refetch} />
+      ) : (
+        <Card className="max-w-4xl p-0">
+          <div className="border-b border-border p-5">
+            <h2>Team members ({query.data.meta.total})</h2>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              Changing a role signs that member out on all devices.
+            </p>
+          </div>
+          {query.data.data.map((member) => (
+            <div
+              key={member.id}
+              className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3"
+            >
+              <div className="min-w-0 font-semibold wrap-anywhere">
+                {member.name}
+                {member.id === session.user.id && (
+                  <span className="ml-2 text-xs text-muted-foreground">(you)</span>
+                )}
+              </div>
+              <Select
+                className="w-36"
+                aria-label={'Role for ' + member.name}
+                value={member.role}
+                onChange={(e) => {
+                  update.reset();
+                  setEdit({ member, role: e.target.value as Role });
+                }}
+              >
+                <option value="ADMIN">Admin</option>
+                <option value="ENGINEER">Engineer</option>
+                <option value="VIEWER">Viewer</option>
+              </Select>
+            </div>
+          ))}
+          <Pager meta={query.data.meta} go={(p) => setParams({ page: String(p) })} />
+        </Card>
       )}
-      {update.isSuccess && <p role="status">Role updated.</p>}
-      {query.data?.data.map((member) => (
-        <div className="row" key={member.id}>
-          <span>{member.name}</span>
-          <select
-            aria-label={'Role for ' + member.name}
-            value={member.role}
-            disabled={update.isPending}
-            onChange={(event) => {
-              const role = event.target.value as Role;
-              if (confirm('Change ' + member.name + ' to ' + role + '?'))
-                update.mutate({ id: member.id, role });
-            }}
-          >
-            <option value="ADMIN">Admin</option>
-            <option value="ENGINEER">Engineer</option>
-            <option value="VIEWER">Viewer</option>
-          </select>
-        </div>
-      ))}
-      {page > 1 && <button onClick={() => setPage(page - 1)}>Previous</button>}
-      {query.data && query.data.meta.total > page * 20 && (
-        <button onClick={() => setPage(page + 1)}>Next</button>
+      {edit && (
+        <Modal
+          title="Change role"
+          description={
+            'Change ' +
+            edit.member.name +
+            ' from ' +
+            human(edit.member.role!) +
+            ' to ' +
+            human(edit.role) +
+            '? They will need to sign in again.'
+          }
+          onClose={() => setEdit(null)}
+          busy={update.isPending}
+        >
+          {update.isError && <Failure error={update.error} />}
+          <div className="mt-4 flex justify-end gap-2">
+            <Button disabled={update.isPending} onClick={() => setEdit(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="default"
+              disabled={update.isPending}
+              onClick={() => update.mutate(edit)}
+            >
+              Change role
+            </Button>
+          </div>
+        </Modal>
       )}
-    </section>
-  );
-}
-export function WorkspacePage() {
-  const { session, signOut } = useAuth();
-  const logout = useMutation({ mutationFn: signOut });
-  return (
-    <main className="workspace">
-      <header className="row">
-        <Brand />
-        <button disabled={logout.isPending} onClick={() => logout.mutate()}>
-          <LogOut size={16} />
-          Sign out
-        </button>
-      </header>
-      {logout.isError && <p role="alert">{errorMessage(logout.error)}</p>}
-      <section className="card">
-        <div className="eyebrow">My account</div>
-        <h1>{session?.user.name}</h1>
-        <p>
-          {session?.user.email} · {session?.user.role}
-        </p>
-      </section>
-      {session?.user.role === 'ADMIN' && <Team />}
-    </main>
+    </Page>
   );
 }

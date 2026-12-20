@@ -26,6 +26,7 @@ export const queueSchema = pagination.extend({
   assigneeId: z.union([objectId, z.literal('unassigned')]).optional(),
   source: z.enum(['MANUAL', 'AUTOMATIC']).optional(),
   overdue: z.enum(['true', 'false']).optional(),
+  active: z.enum(['true', 'false']).optional(),
   sort: z.enum(['createdAt', 'updatedAt', 'dueAt', 'code']).default('createdAt'),
   order: z.enum(['asc', 'desc']).default('desc'),
 });

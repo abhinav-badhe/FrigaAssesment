@@ -104,9 +104,10 @@ export async function reportIncident(input: Report, reporterId: string, requestK
 }
 
 export async function listIncidents(query: Queue) {
-  const { page, limit, q, assigneeId, overdue, sort, order, ...filters } = query;
+  const { page, limit, q, assigneeId, overdue, active, sort, order, ...filters } = query;
   const now = new Date();
   const conditions: Record<string, unknown>[] = [filters];
+  if (active) conditions.push({ status: active === 'true' ? { $ne: 'RESOLVED' } : 'RESOLVED' });
   if (q) {
     const literal = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     conditions.push({ $or: [{ title: literal }, { code: literal }] });

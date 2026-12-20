@@ -2,14 +2,23 @@ import axios from 'axios';
 import { QueryClient } from '@tanstack/react-query';
 
 export const queryClient = new QueryClient({
-  defaultOptions: { queries: { retry: false, staleTime: 30000 }, mutations: { retry: false } },
+  defaultOptions: {
+    queries: { networkMode: 'always', retry: false, staleTime: 30000 },
+    mutations: { networkMode: 'always', retry: false },
+  },
 });
 export const api = axios.create({ baseURL: '/api/v1', timeout: 12000 });
 export function errorMessage(error: unknown) {
   if (axios.isAxiosError(error)) {
     if (!error.response) return 'Cannot reach IncidentFlow. Check your connection and try again.';
-    const message: unknown = error.response.data?.error?.message;
-    if (typeof message === 'string') return message;
+    const status = error.response.status;
+    if (status >= 500) return 'Service unavailable. Try again shortly.';
+    if (status === 429) return 'Too many requests. Wait a moment and try again.';
+    const detail = error.response.data?.error;
+    if (typeof detail?.requestId === 'string' && typeof detail?.message === 'string')
+      return detail.message;
+    if (status === 403) return 'You do not have permission to perform this action.';
+    if (status === 404) return 'This record could not be found.';
   }
   return 'Something went wrong. Please try again.';
 }
