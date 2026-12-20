@@ -8,6 +8,8 @@ import { readConfig, databaseName } from '../src/config/env.ts';
 import { connectDatabase, disconnectDatabase } from '../src/database/connection.ts';
 import { populateDemo } from '../src/scripts/demo.ts';
 import { populateIncidents } from '../src/scripts/incident-fixtures.ts';
+import { repairSamples } from '../src/scripts/repair-samples.ts';
+import { Service } from '../src/modules/services/service.model.ts';
 import { Incident } from '../src/modules/incidents/incident.model.ts';
 import { dashboard } from '../src/modules/dashboard/dashboard.ts';
 
@@ -371,5 +373,71 @@ describe('isolated service and incident API', () => {
     await populateIncidents(true);
     await populateIncidents(true);
     expect(await Incident.countDocuments()).toBe(count + 24);
+  });
+  it('repairs only imported samples and preserves timeline details', async () => {
+    const missing = new Types.ObjectId();
+    const service = await Service.create({ name: '[Test] Payments', createdBy: missing });
+    const created = await submit(admin, randomUUID(), { serviceId: service.id }).expect(201);
+    const sample = await Incident.findById(created.body.data.id).orFail();
+    const unrelated = await create();
+    await Incident.collection.updateOne(
+      { _id: sample._id },
+      {
+        $set: {
+          simulated: true,
+          fixtureKey: 'sample-batch-1-0-0',
+          reporterId: missing,
+          assigneeId: missing,
+          status: 'INVESTIGATING',
+          version: 2,
+          events: [
+            {
+              type: 'OPENED',
+              actorType: 'USER',
+              actorId: missing,
+              at: sample.createdAt,
+              to: 'OPEN',
+            },
+            {
+              type: 'ASSIGNED',
+              actorType: 'USER',
+              actorId: new Types.ObjectId(admin.id),
+              at: sample.createdAt,
+              from: 'OPEN',
+              to: 'OPEN',
+              assigneeId: missing,
+            },
+            {
+              type: 'TRANSITIONED',
+              actorType: 'USER',
+              actorId: missing,
+              at: sample.createdAt,
+              from: 'OPEN',
+              to: 'INVESTIGATING',
+              note: 'Checking the queue.',
+            },
+          ],
+        },
+      },
+    );
+    await Incident.collection.updateOne(
+      { _id: new Types.ObjectId(unrelated) },
+      { $set: { simulated: true, fixtureKey: 'another-sample', reporterId: missing } },
+    );
+    expect(await repairSamples()).toEqual({ incidents: 1, services: 1 });
+    const fixed = await Incident.findById(sample.id).orFail();
+    expect(String(fixed.reporterId)).toBe(admin.id);
+    expect(String(fixed.assigneeId)).toBe(alice.id);
+    expect(String(fixed.events[1]?.assigneeId)).toBe(alice.id);
+    expect(fixed.events.map((event) => String(event.actorId))).toEqual([
+      admin.id,
+      admin.id,
+      alice.id,
+    ]);
+    expect(fixed.events[2]?.note).toBe('Checking the queue.');
+    expect(fixed.updatedAt).toEqual(sample.updatedAt);
+    expect(String((await Service.findById(service.id).orFail()).createdBy)).toBe(admin.id);
+    expect((await Incident.findById(unrelated).orFail()).reporterId).toEqual(missing);
+    expect(await repairSamples()).toEqual({ incidents: 0, services: 0 });
   });
 });

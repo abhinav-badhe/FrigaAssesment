@@ -53,7 +53,12 @@ export function serviceRoutes(monitor: Monitor) {
     const { page, limit } = parse(pagination, req.query);
     const [docs, total] = await Promise.all([
       Service.find()
-        .sort({ nameNormalized: 1, _id: 1 })
+        // Keep the three interactive targets visible on the first page in assessment mode.
+        .sort(
+          monitor.hosted
+            ? { probeKey: -1, nameNormalized: 1, _id: 1 }
+            : { nameNormalized: 1, _id: 1 },
+        )
         .skip((page - 1) * limit)
         .limit(limit),
       Service.countDocuments(),

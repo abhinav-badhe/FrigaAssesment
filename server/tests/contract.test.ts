@@ -268,6 +268,19 @@ it('keeps production cookies secure, refuses cross-origin writes and isolates as
       Cookie: cookie.split(';')[0]!,
       'X-CSRF-Token': login.body.data.csrfToken,
     };
+    await Service.create({
+      name: 'A manual service',
+      createdBy: login.body.data.user.id,
+    });
+    const firstPage = await request(target)
+      .get(base + '/services?limit=3')
+      .set(headers)
+      .expect(200);
+    expect(firstPage.body.data.map((s: { name: string }) => s.name).sort()).toEqual([
+      'Catalog API',
+      'Orders API',
+      'Payment API',
+    ]);
     const foreign = await request(target)
       .post(path)
       .set(headers)
